@@ -33,11 +33,25 @@ async function test(browser,engine,code,i){
     return route.fulfill({path:file,headers:{'Accept-Ranges':'bytes'}});
   });
   try{
-    await page.addInitScript(()=>{
+    await page.addInitScript(stall=>{
       window.tones=[];
       const original=AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start=function(...args){window.tones.push([performance.now(),this.buffer?.duration]);return original.apply(this,args);};
-    });
+      if(stall){
+        window.openAttempts=[];
+        const play=HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play=function(){
+          if(this.id==='news'&&this.src.startsWith('blob:')){
+            window.openAttempts.push(this.src);
+            if(window.openAttempts.length===1){
+              this.removeAttribute('src');this.load();
+              return new Promise(()=>{});
+            }
+          }
+          return play.apply(this,arguments);
+        };
+      }
+    },code==='de');
     await page.goto(origin+'?lang='+code);
     await page.waitForSelector('#start:enabled');
     assert.equal(await page.getAttribute('html','lang'),code);
@@ -45,8 +59,10 @@ async function test(browser,engine,code,i){
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.locator('#start').tap();
     await page.waitForFunction(()=>!send.disabled||!resume.hidden||Boolean(homeError.textContent));
+    assert.equal(await page.innerText('#homeError'),'');
     if(await page.isVisible('#resume'))await page.locator('#resume').tap();
     await page.waitForSelector('#send:enabled');
+    if(code==='de')assert.equal(await page.evaluate(()=>new Set(window.openAttempts).size),2);
     assert.equal(await page.evaluate(()=>news.duration),33);
     const tones=await page.evaluate(()=>window.tones);
     assert.equal(tones.length,3,'countdown '+JSON.stringify(tones));

@@ -18,6 +18,7 @@ const count=n=>lang==='ja'?n+'件':tr('count',n);
 const ids=reports.map(r=>r.id);
 const nextVideo=new NextVideo(ids);
 let report=null,deck={},pending=null,sampleId=0,objectUrl=null,roundData=null;
+let openAlarm=0,reopened=false;
 function pick(){
   try{
     const stored=localStorage.getItem(deckKey);
@@ -43,6 +44,7 @@ function screen(next){
   fitViewport();
 }
 function reset(){
+  reopened=false;
   press=null;ignoreClickUntil=0;sent=[];composing=false;draft.value='';draft.disabled=true;send.disabled=true;
   const p=document.createElement('li');p.className='empty';p.textContent=tr('empty');$('sentLog').replaceChildren(p);
   $('captionOutput').textContent=tr('waiting');$('sentCount').textContent=count(0);$('charCount').textContent=tr('chars',0);
@@ -54,6 +56,7 @@ function reset(){
   $('onAir').classList.remove('footage');
 }
 function releaseMedia(){
+  clearTimeout(openAlarm);
   video.removeAttribute('src');
   video.load();
   if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}
@@ -199,11 +202,26 @@ async function prepareDub(id){
 async function cue(id){
   state='loading';$('resume').hidden=true;$('countdown').hidden=false;
   $('countdown').classList.add('connecting');$('countdown').textContent=tr('loading');
+  video.preload='auto';
   video.src=objectUrl||videoPath(report.id);video.muted=false;video.playbackRate=1;
   loadingTimeout(id);
+  // WebKit can leave play() pending without metadata or an error for a
+  // complete local MP4. Reopen those exact bytes once, before the count-in.
+  if(objectUrl&&roundData&&!reopened){
+    openAlarm=setTimeout(()=>{
+      if(id!==activeId||state!=='loading'||video.readyState!==0)return;
+      reopened=true;
+      const next=++activeId;
+      releaseMedia();
+      try{objectUrl=URL.createObjectURL(roundData);}
+      catch{abort(tr('error'));return;}
+      cue(next);
+    },2500);
+  }
   try{
     // Open the media from the tap. Hold its first frame for a separate count-in.
     await video.play();if(id!==activeId)return;
+    clearTimeout(openAlarm);
     video.pause();video.currentTime=0;
     await waitTone();if(id!==activeId)return;
     $('countdown').classList.remove('connecting');clearTimeout(watchdog);state='countdown';
@@ -216,7 +234,7 @@ async function cue(id){
       $('countdown').textContent=String(Math.ceil(left));raf=requestAnimationFrame(count);
     }
     count();
-  }catch(e){handleFailure(e,id);}
+  }catch(e){if(id===activeId)clearTimeout(openAlarm);handleFailure(e,id);}
 }
 function submit(explicit=false){
   const second=time();
