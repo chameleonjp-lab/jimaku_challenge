@@ -1,4 +1,4 @@
-import {readings} from './words.mjs';
+import {readings} from './words.mjs?v=10';
 
 // Compare on the same kana timeline even if a word crosses several sends.
 const fold = s=>s.normalize('NFKC').toUpperCase().replace(/[ぁ-ゖ]/g,c=>String.fromCodePoint(c.codePointAt(0)+96));
@@ -12,8 +12,11 @@ for(const list of keys.values())list.sort((a,b)=>b[0].length-a[0].length);
 
 function units(parts) {
   const sequence=[];
-  for(const {text,time} of parts){
+  for(const [part,{text,time}] of parts.entries()){
+    let at=0;
     for(const raw of text){
+      const from=at;
+      at+=raw.length;
       // IMEs may commit a half-width or combining dakuten in a separate input.
       const previous=sequence.at(-1);
       if(previous && /[\u3099\u309a\uff9e\uff9f]/u.test(raw)){
@@ -26,7 +29,7 @@ function units(parts) {
       }
       for(const c of fold(raw)){
         if(/[\s\p{P}\u200b\u2060\ufe0f]/u.test(c)&&!['%','.','-','+'].includes(c))continue;
-        sequence.push({c,time});
+        sequence.push({c,time,part,at:from});
       }
     }
   }
@@ -44,7 +47,7 @@ function units(parts) {
     const sounds=Array.from(sound);
     for(let j=0;j<sounds.length;j++){
       const part=span[Math.floor(j*count/sounds.length)];
-      out.push({c:sounds[j],time:part.time});
+      out.push({c:sounds[j],time:part.time,part:part.part,at:part.at});
     }
     i+=count;offset+=word.length;
   }
@@ -56,7 +59,10 @@ export function letters(text,locale){
   return Array.from(text.normalize('NFKC').toLocaleLowerCase(locale).normalize('NFC')
     .replace(/[\p{P}\p{Z}\p{C}\s]/gu,''));
 }
+const lateless=({text,time,auto})=>({text,time:auto?Infinity:time});
+// Text sent automatically at time-up counts as content, never as a quick send.
 export function evaluate(sent,lines,locale='ja') {
+  sent=sent.map(lateless);
   if(locale!=='ja'){
     const ref=lines.flatMap(({text,start,end})=>{
       const chars=letters(text,locale);
@@ -95,4 +101,87 @@ function compare(ref,typed){
   // A single incorrect amount or reading must never round up to a perfect result.
   if(d[n][m]) values[0]=Math.min(values[0],49);
   return {score:values.reduce((a,b)=>a+b,0),accuracy:accuracy===1?100:Math.min(99,Math.round(accuracy*100)),values,match,n,m};
+}
+
+// Map each scored unit back to the characters a player can see.
+const split=(text,lang,granularity)=>typeof Intl.Segmenter==='function'
+  ?Array.from(new Intl.Segmenter(lang,{granularity}).segment(text))
+  :granularity==='word'
+    ?Array.from(text.matchAll(/[^\s\p{P}]+/gu),m=>({segment:m[0],index:m.index,isWordLike:true}))
+    :Array.from(text.matchAll(/./gsu),m=>({segment:m[0],index:m.index}));
+function visibleUnits(texts,locale){
+  if(locale==='ja')return units(texts.map(text=>({text})));
+  return texts.flatMap((text,part)=>split(text,locale,'grapheme').flatMap(({segment,index})=>
+    letters(segment,locale).map(c=>({c,part,at:index}))));
+}
+// Scoring only needs the smallest number of edits. To show a player which
+// words they caught, prefer one unbroken match over scattered characters.
+// Short leftovers, such as a lone particle in a missed sentence, still score
+// but are not presented as something they caught.
+function align(ref,typed,min){
+  const n=ref.length,m=typed.length,w=m+1;
+  const best=new Uint16Array((n+1)*w),tail=new Uint16Array((n+1)*w);
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){
+    const at=i*w+j,up=at-w-1;
+    if(ref[i-1].c===typed[j-1].c)tail[at]=1+Math.max(best[up],tail[up]&&tail[up]+1);
+    best[at]=Math.max(best[at-w],best[at-1],tail[at]);
+  }
+  const pairs=[];
+  for(let i=n,j=m;i&&j;){
+    const at=i*w+j;
+    if(best[at]===best[at-1]){j--;continue;}
+    if(best[at]===best[at-w]){i--;continue;}
+    const run=[];
+    for(;;){
+      const here=i*w+j,up=here-w-1;
+      run.push([--i,--j]);
+      if(!tail[up]||tail[here]!==tail[up]+2)break;
+    }
+    if(run.length>=min)pairs.push(...run);
+  }
+  // Equal choices can leave the edge of a phrase out. Complete each phrase.
+  const a=new Set(pairs.map(p=>p[0])),b=new Set(pairs.map(p=>p[1]));
+  for(const [i,j] of [...pairs])for(const step of [1,-1]){
+    for(let x=i+step,y=j+step;ref[x]&&typed[y]&&ref[x].c===typed[y].c&&!a.has(x)&&!b.has(y);x+=step,y+=step){
+      a.add(x);b.add(y);pairs.push([x,y]);
+    }
+  }
+  return pairs;
+}
+// Split text into runs for display. Characters without a sound of their own,
+// such as punctuation, follow the character before them.
+function runs(text,found,hit,locale){
+  const out=[];
+  let state=false;
+  for(const {segment,index} of split(text,locale,'grapheme')){
+    const own=found.filter(v=>v.at>=index&&v.at<index+segment.length);
+    if(own.length)state=own.every(v=>hit.has(v.i));
+    else if(/^\s/u.test(segment))state=false;
+    if(out.at(-1)?.hit===state)out.at(-1).text+=segment;
+    else out.push({text:segment,hit:state});
+  }
+  return out;
+}
+// The script is what was said; sent is what the player typed. Both come back
+// with the parts that agree, plus every whole word that was caught. `until`
+// limits the script to what has been read out so far.
+export function judge(sent,lines,script,locale='ja',until=Infinity){
+  const source=visibleUnits(script,locale).map((v,i)=>({...v,i}));
+  const mine=visibleUnits(sent.map(s=>s.text),locale).slice(0,4200).map((v,i)=>({...v,i}));
+  const parts=script.map((_,part)=>source.filter(v=>v.part===part));
+  const aired=source.filter(v=>{
+    const {start,end}=lines[v.part],own=parts[v.part];
+    return start+(end-start)*(v.i-own[0].i+.5)/own.length<=until;
+  });
+  const pairs=align(aired,mine,/^(ja|zh|ko|th)/.test(locale)?2:3);
+  const heard=new Set(pairs.map(p=>p[0])),typed=new Set(pairs.map(p=>p[1]));
+  const words=[];
+  const rows=script.map((text,part)=>{
+    for(const {segment,index,isWordLike} of split(text,locale,'word')){
+      const own=parts[part].filter(v=>v.at>=index&&v.at<index+segment.length);
+      if(isWordLike&&own.length>1)words.push({key:part+':'+index,text:segment,hit:own.every(v=>heard.has(v.i))});
+    }
+    return runs(text,parts[part],heard,locale);
+  });
+  return {rows,words,captions:sent.map(({text},part)=>runs(text,mine.filter(v=>v.part===part),typed,locale))};
 }

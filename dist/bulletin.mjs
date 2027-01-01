@@ -26,3 +26,18 @@ export function playTone(n){
   src.connect(gain).connect(context.destination);src.start();
   latest=src;
 }
+// A short, quiet confirmation. It must not cover the newsreader's voice, so
+// a miss is silent and a streak only raises the pitch.
+export function playHit(streak){
+  if(context?.state!=='running')return;
+  const now=context.currentTime,base=880*2**(Math.min(Math.max(streak,1)-1,6)*2/12);
+  for(const [i,ratio] of [1,1.5].entries()){
+    const tone=context.createOscillator(),gain=context.createGain(),at=now+i*.06;
+    tone.type='sine';tone.frequency.value=base*ratio;
+    gain.gain.setValueAtTime(0,at);
+    gain.gain.linearRampToValueAtTime(.09,at+.008);
+    gain.gain.exponentialRampToValueAtTime(.0008,at+.13);
+    tone.connect(gain).connect(context.destination);
+    tone.start(at);tone.stop(at+.14);
+  }
+}

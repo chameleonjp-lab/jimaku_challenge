@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {NextVideo,videoPath} from '../dist/next-video.mjs';
+import {NextVideo,fetchVideo,videoPath} from '../dist/next-video.mjs';
 import {reports} from '../dist/news.mjs';
 const ids=reports.map(r=>r.id);
 const q=new NextVideo(ids);
@@ -65,6 +65,17 @@ try {
     const next=q.take(deck);
     assert.equal(next.round.last,'02');
     assert.equal(next.data,undefined);
+  }
+  // A complete file is fetched again when the cache only offers a partial one.
+  {
+    const asked=[];
+    globalThis.fetch=async (src,init)=>{
+      asked.push([src,init.cache]);
+      return asked.length===1?new Response('part',{status:206,headers:type}):new Response('whole',{headers:type});
+    };
+    const whole=await fetchVideo('14');
+    assert.equal(whole.status,200);assert.equal(await whole.text(),'whole');
+    assert.deepEqual(asked,[[videoPath('14'),undefined],[videoPath('14'),'reload']]);
   }
   let signal;
   const delay=pending();

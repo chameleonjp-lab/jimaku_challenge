@@ -83,12 +83,14 @@ function play(){
       if(!el('results').hidden){
         if(seen.size!==2)issues.push('cuts');
         if(times.length!==3||!grace)issues.push('grace');
-        const expectedScore=evaluate(expected.map((text,j)=>({text,time:times[j]})),reports.find(report=>report.id===k).lines).score;
+        const expectedScore=evaluate([...expected.map((text,j)=>({text,time:times[j]})),{text:'速報です',time:33,auto:true}],reports.find(report=>report.id===k).lines).score;
         const rows=()=>Array.from(el('userTranscript').querySelectorAll('li span'),s=>s.textContent).join('|');
-        if(rows()!==expected.join('|'))issues.push('rows');
+        const all=[...expected,'速報です'].join('|');
+        if(rows()!==all)issues.push('rows');
+        if(el('script').querySelectorAll('li').length!==6||!el('script').querySelector('.hit'))issues.push('script');
         if(Number(el('score').textContent)!==expectedScore||!Number(el('score').textContent))issues.push('score '+el('score').textContent+' vs '+expectedScore);
-        if(el('userTranscript').querySelectorAll('li').length!==3||el('results').querySelector('mark,pre,textarea')||doc.documentElement.scrollWidth>w)issues.push('overflow');
-        type('時間切れ');send.click();press();if(rows()!==expected.join('|'))issues.push('late');
+        if(el('userTranscript').querySelectorAll('li').length!==4||el('results').querySelector('mark,pre,textarea')||doc.documentElement.scrollWidth>w)issues.push('overflow');
+        type('時間切れ');send.click();press();if(rows()!==all)issues.push('late');
         done();return;
       }
       const badge=el('onAir');
@@ -121,7 +123,7 @@ function play(){
           if(n===2)input.dispatchEvent(new CompositionEvent('compositionend'));
         }
         if(el('sentCount').textContent!==n+1+'件')issues.push('duplicate');
-        if(n===2)type('未送出');
+        if(n===2)type('速報です');
       }
     },32);
   }

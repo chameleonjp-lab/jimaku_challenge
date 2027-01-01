@@ -7,7 +7,7 @@
 <meta name="twitter:card" content="summary_large_image"><meta property="og:type" content="website">
 <meta name="description" content="フィクションNEWSを聞きながら生放送に字幕を送る33秒のゲーム。自分の字幕が入った動画も保存できます。">
 <title>字幕チャレンジ｜カメレオンJPの実験場</title>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head><body>
 <main class="app">
 <header>
@@ -19,21 +19,23 @@
 <div class="hero"><span class="eyebrow">ニュース 30秒 ＋ 最後の送出 3秒</span><h1>聞こえた言葉を、<br>生放送の字幕に。</h1><p>聞き取れたところから、短く区切って「送出」。<br>ひらがなでも漢字でも、読みが合えば同じ点です。</p></div>
 <div class="start-area">
 <button disabled id="start" class="primary"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2v14L16 9Z" fill="currentColor"/></svg><b>放送開始</b><span>33 s</span></button>
-<button disabled id="checkVoice" class="voice-check"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg><span>音声を確認</span></button>
+<p id="soundOn" class="sound-note">音を出して遊んでください</p>
+<div class="sound-row"><button disabled id="checkVoice" class="voice-check"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg><span>音声を確認</span></button><label class="voice-check"><input type="checkbox" id="chime" checked><span>的中の音</span></label></div>
 <audio id="voiceSample" preload="none" src="assets/intro.m4a"></audio><p id="voiceStatus" class="notice" role="status"></p><p id="homeError" class="error" role="alert"></p>
-<details><summary>遊び方と採点方法</summary><p>3秒のカウント後に放送が始まります。送出ボタンか、変換を確定した後の改行キーで字幕を送れます。最後の3秒も送出できます。入力したままの文字は採点されません。字幕を1件以上送ると、結果画面で自分の字幕入り動画を作成して保存できます。</p><p id="kana">「AI／えーあい」「子猫／子ネコ」などは同じ読みとして採点します。句読点・空白・全角半角は問いません。金額の違いや別の言葉は減点されます。</p><p>正確さ50点、送出の速さ25点、網羅率20点、余分な文字の少なさ5点。全23本がランダムに一巡します。</p></details></div>
+<details><summary>遊び方と採点方法</summary><p>3秒のカウント後に放送が始まります。送出ボタンか、変換を確定した後の改行キーで字幕を送れます。最後の3秒も送出できます。時間切れのときに残った文字は自動で送出し、送出の速さの点だけ付きません。字幕を1件以上送ると、結果画面で自分の字幕入り動画を作成して保存できます。</p><p id="kana">「AI／えーあい」「子猫／子ネコ」などは同じ読みとして採点します。句読点・空白・全角半角は問いません。金額の違いや別の言葉は減点されます。</p><p>正確さ50点、送出の速さ25点、網羅率20点、余分な文字の少なさ5点。全23本がランダムに一巡します。</p></details></div>
 </section>
 <section id="game" class="screen" hidden>
 <div class="game-status"><span id="status" role="status"><i></i> 生放送</span><div role="timer" id="timer" aria-label="残り時間">00:33</div><button id="quit" class="quiet">中止</button></div>
-<div class="tv game-tv" id="tv"><video id="news" preload="none" playsinline webkit-playsinline disablepictureinpicture disableremoteplayback poster="assets/poster.jpg"></video><div class="tv-top"><span class="news-label">フィクションNEWS</span><span class="live" id="onAir">LIVE</span></div><div class="caption-output" id="captionOutput" dir="auto" aria-label="放送された字幕">字幕待機中</div><div id="countdown" class="countdown" hidden></div><button id="resume" class="countdown" hidden>タップして再生</button></div>
+<div class="tv game-tv" id="tv"><video id="news" preload="none" playsinline webkit-playsinline disablepictureinpicture disableremoteplayback poster="assets/poster.jpg"></video><div class="tv-top"><span class="news-label">フィクションNEWS</span><span class="live" id="onAir">LIVE</span></div><div class="caption-output" id="captionOutput" dir="auto" aria-label="放送された字幕">字幕待機中</div><div id="hitBadge" class="hit-badge" aria-hidden="true" hidden></div><div id="countdown" class="countdown" hidden></div><button id="resume" class="countdown" hidden>タップして再生</button></div>
 <div class="progress-track" aria-hidden="true"><div id="progress"></div></div>
-<div class="editor"><div class="editor-heading"><label for="draft">字幕入力</label><span id="editorHint">短く区切って送出</span></div><div class="editor-row"><textarea id="draft" placeholder="聞き取れたところから入力" aria-describedby="editorHint" rows="2" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" disabled></textarea><button id="send" class="send" disabled>送出</button></div><div class="micro"><span id="confirmation" role="status">送出した字幕だけを採点します</span><span id="charCount">0文字</span></div></div>
+<div class="editor"><div class="editor-heading"><label for="draft">字幕入力</label><span id="editorHint">短く区切って送出</span></div><div class="editor-row"><textarea id="draft" placeholder="聞き取れたところから入力" aria-describedby="editorHint" rows="2" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" disabled></textarea><button id="send" class="send" disabled>送出</button></div><div class="micro"><span id="confirmation" role="status">送出した字幕を採点します</span><span id="charCount">0文字</span></div></div>
 <section class="log"><div class="log-head"><h2>送出履歴</h2><span id="sentCount">0件</span></div><ol id="sentLog"><li class="empty">送出した字幕がここに表示されます。</li></ol></section>
-<p class="notice game-note">最後の3秒も送出できます。未送出の文字は採点されません。</p>
+<p class="notice game-note">最後の3秒も送出できます。残った文字は時間切れで自動送出します。</p>
 </section>
 <section id="results" class="screen" hidden>
-<div class="result-head"><span class="eyebrow">放送終了</span><h1 id="storyTitle" tabindex="-1">字幕成績</h1><div class="score" role="status"><strong id="score">0</strong><span>/ 100</span></div><p id="accuracy"></p><p id="rank"></p><p id="totalSent" class="notice"></p><p id="best" class="notice"></p></div>
-<div class="metrics" id="metrics"></div>
+<div class="result-head"><span class="eyebrow">放送終了</span><h1 id="storyTitle" tabindex="-1">字幕成績</h1><div class="score" role="status"><strong id="score">0</strong><span>/ 100</span></div><p id="rank"></p><p id="goal"></p><p id="caught" class="notice"></p><p id="best" class="notice"></p><p id="delta" hidden></p></div>
+<div class="result-buttons"><button id="retry" class="secondary">同じニュースでもう一度</button><button id="next" class="primary">次のニュースへ</button></div>
+<section class="answer" aria-labelledby="answerTitle"><div class="answer-head"><h2 id="answerTitle">正しい原稿</h2><p class="legend" aria-hidden="true"><b class="hit">送れた言葉</b><span class="miss">逃した言葉</span></p></div><ol id="script"></ol></section>
 <section id="exportPanel" aria-label="字幕付き動画" hidden>
 <button type="button" id="makeMovie" class="secondary">字幕付き動画を作成</button>
 <progress id="movieProgress" max="100" value="0" aria-label="動画作成の進み具合" hidden></progress>
@@ -45,11 +47,11 @@
 <button class="quiet" type="button" id="shareMovie" hidden>共有・保存</button>
 </div>
 </section>
-<div class="result-buttons"><button id="next" class="primary">次のニュースへ</button><button id="back" class="quiet">ホームへ</button></div>
-<section class="comparison"><h2>あなたが送出した字幕</h2><ol id="userTranscript"></ol></section>
+<section class="details"><h2 id="detailTitle">採点の内訳</h2><p class="notice"><span id="accuracy"></span><span id="totalSent"></span></p><div class="metrics" id="metrics"></div></section>
+<section class="comparison"><h2>あなたが送出した字幕</h2><ol id="userTranscript"></ol><button id="back" class="quiet">ホームへ</button></section>
 </section>
 <aside id="sponsor" aria-label="広告" hidden></aside>
 <footer><span id="fictionNote">ニュースの内容はすべてフィクションです。</span><br><a href="credits.txt" target="_blank" rel="noopener" id="voiceCredit">音声　VOICEVOX Nemo（女声1）</a></footer></main>
-<script type="module" src="game.js?v=9"></script>
+<script type="module" src="game.js?v=10"></script>
 <script type="module">import {initBanner} from "./ad-slot.mjs?v=10";initBanner();</script>
 </body></html>

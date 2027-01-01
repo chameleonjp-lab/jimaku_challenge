@@ -1,4 +1,4 @@
-import {dict,credit,lang} from './locale.mjs';
+import {dict,credit,lang} from './locale.mjs?v=10';
 import {cuts} from './cuts.mjs';
 import {END,HOLD} from './rounds.mjs';
 export const FPS=25, WIDTH=640, HEIGHT=360;

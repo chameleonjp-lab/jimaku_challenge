@@ -1,5 +1,5 @@
-import {t} from './locale.mjs';
-import {renderVideo,recordVideo,sourceVideo,recorderType} from './export-video.mjs?v=9';
+import {t} from './locale.mjs?v=10';
+import {renderVideo,recordVideo,sourceVideo,recorderType} from './export-video.mjs?v=10';
 
 const el=id=>document.getElementById(id);
 const panel=el('exportPanel'),message=el('exportStatus'),create=el('makeMovie'),cancel=el('cancelMovie');

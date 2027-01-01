@@ -1,10 +1,10 @@
-import {createPainter,WIDTH,HEIGHT,FPS} from './captions.mjs?v=9';
+import {createPainter,WIDTH,HEIGHT,FPS} from './captions.mjs?v=10';
 import {END} from './rounds.mjs';
-import {videoPath} from './next-video.mjs';
+import {fetchVideo} from './next-video.mjs?v=10';
 
 export async function sourceVideo(job,signal){
   if(job.data)return job.data;
-  const res=await fetch(videoPath(job.id),{mode:'same-origin',signal});
+  const res=await fetchVideo(job.id,{signal});
   if(res.status!==200)throw Error('Source unavailable');
   const data=await res.blob();
   if(!data.size)throw Error('Empty video');
