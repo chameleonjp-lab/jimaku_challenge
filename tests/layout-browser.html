@@ -27,7 +27,11 @@ for(const [width,height] of [[320,568],[390,844],[402,874],[430,932],[1280,900]]
       nestedDocument.open();
       nestedDocument.write('<body style="margin:0;background:#263649;color:white;text-align:center;font:14px/50px sans-serif">広告表示テスト</body>');
       nestedDocument.close();
-      document.body.dataset.ready='true';
+      let isolated=true;
+      try{parent.parent.document.getElementById('draft');isolated=false}catch{}
+      try{localStorage.getItem('test');isolated=false}catch{}
+      const correct=nestedDocument.body.textContent==='広告表示テスト'&&new URL('//example.org/test',nestedDocument.baseURI).protocol==='https:';
+      parent.parent.postMessage({type:'layout-ad',isolated,correct},'*');
     <\/script>`;
     const update=(screen,typing,keyboard)=>{
       const b=bannerFor({mobile,width:doc.documentElement.clientWidth,screen,typing,keyboard});
@@ -45,7 +49,9 @@ for(const [width,height] of [[320,568],[390,844],[402,874],[430,932],[1280,900]]
       $('exportPanel').hidden=false;
       update(screen,false,false);
       assert(!slot.hidden&&slot.children.length===1,'missing '+width);
-      assert(slot.getBoundingClientRect().top>=$(screen).getBoundingClientRect().bottom,'overlay '+width);
+      const controls=screen==='game'?$('game'):doc.querySelector('.result-buttons');
+      assert(slot.getBoundingClientRect().top>=controls.getBoundingClientRect().bottom,'overlay '+width);
+      if(screen==='results')assert(slot.getBoundingClientRect().bottom<=doc.querySelector('.comparison').getBoundingClientRect().top,'after transcript '+width);
       assert(doc.documentElement.scrollWidth<=width,'overflow '+width);
       const b=slot.firstElementChild.getBoundingClientRect();
       assert(b.left>=0&&b.right<=width,'width '+width);
@@ -61,12 +67,13 @@ for(const [width,height] of [[320,568],[390,844],[402,874],[430,932],[1280,900]]
       $('game').hidden=true;$('results').hidden=false;doc.body.classList.remove('playing');update('results',false,false);
     }
     frame.contentWindow.scrollTo(0,doc.documentElement.scrollHeight);
-    const test=slot.firstElementChild;
-    const ready=()=>test.contentDocument?.body?.dataset.ready==='true';
-    const done=()=>ready()?resolve():reject(Error('nested write '+width));
-    if(ready())done();
-    else test.addEventListener('load',done,{once:true});
-    setTimeout(()=>reject(Error('frame timeout '+width)),5000);
+    const timeout=setTimeout(()=>reject(Error('frame timeout '+width)),5000);
+    frame.contentWindow.addEventListener('message',event=>{
+      if(event.origin!=='null'||event.data?.type!=='layout-ad')return;
+      clearTimeout(timeout);
+      if(!event.data.isolated||!event.data.correct)reject(Error('nested isolation '+width));
+      else resolve();
+    });
    }catch(e){reject(e);}
   };
   frame.src='./index.html';

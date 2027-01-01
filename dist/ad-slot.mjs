@@ -1,6 +1,5 @@
-// The supplied tags write a nested banner document synchronously. Run them
-// in a dedicated layout frame. It shares the page origin, like a direct tag.
-// Never interpolate user input, storage, route parameters or subtitle data.
+// Keep these two synchronous tags verbatim. No text from the player, storage
+// or URL is interpolated into the ad document.
 const desktop={width:728,height:90,tag:`<!-- admax -->
 <script src="https://adm.shinobi.jp/s/b9305031b6479e54f05b328d5f466ea6"></script>
 <!-- admax -->`};
@@ -15,39 +14,139 @@ export function bannerFor({screen,mobile,width,typing,keyboard}){
   return width>=banner.width?banner:null;
 }
 
-export function mountBanner(slot,banner){
+// AdMax writes to a blank child document. Only the wrapper and its own
+// children share an origin. A direct srcdoc with allow-same-origin would
+// expose the game document and its storage to third-party scripts.
+function adDocument(tag){
+  const layout='<style>html,body{margin:0;overflow:hidden;font-size:0;line-height:0}iframe{border:0;display:block}</style>';
+  const content=`<!doctype html><meta charset="utf-8">${layout}<body>
+    <script>
+      addEventListener('error',event=>{
+        if(event.target.matches?.('script[src^="https://adm.shinobi.jp/s/"]'))parent.unavailable();
+      },true);
+      addEventListener('load',()=>{
+        // Release only a completely empty response. A child frame can fill
+        // later, including on scroll, and may be cross-origin.
+        setTimeout(()=>{
+          const body=document.body;
+          if(body&&!body.offsetHeight&&!body.querySelector(':scope > :not(script,template,style,link)')&&
+             getComputedStyle(body).backgroundImage==='none')parent.unavailable();
+        },15000);
+      },{once:true});
+    </script>${tag}`;
+  // The extra srcdoc inherits the HTTPS base for protocol-relative assets.
+  const wrapper=`<!doctype html><meta charset="utf-8"><base href="https://chameleonjp.com/">${layout}
+    <script>function unavailable(){parent.postMessage('jimaku:ad-empty','https://chameleonjp.com')}</script>
+    <body><iframe title="AdMax" style="width:100vw;height:100vh" srcdoc="${content.replaceAll('&','&amp;').replaceAll('"','&quot;')}"></iframe>`;
+  return 'data:text/html;charset=utf-8,'+encodeURIComponent(wrapper);
+}
+
+function reserve(slot,banner){
   slot.hidden=!banner;
-  if(!banner||slot.firstElementChild)return;
+  if(!banner)return;
+  slot.style.setProperty('--banner-width',banner.width+'px');
+  slot.style.setProperty('--banner-height',banner.height+'px');
+}
+
+export function mountBanner(slot,banner){
+  reserve(slot,banner);
+  if(!banner)return;
+  const label=slot.getAttribute('aria-label')||'広告';
+  if(slot.firstElementChild){
+    slot.firstElementChild.title=label;
+    return;
+  }
   const frame=document.createElement('iframe');
-  frame.title='広告';
+  frame.title=label;
   frame.width=banner.width;frame.height=banner.height;
-  // Without same-origin access AdMax cannot populate its own child frame.
   frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
   frame.allow="camera 'none'; microphone 'none'; geolocation 'none'; display-capture 'none'; payment 'none'";
-  frame.referrerPolicy='strict-origin-when-cross-origin';
-  frame.srcdoc='<!doctype html><html lang="ja"><meta charset="utf-8"><style>html,body{margin:0;padding:0;font-size:0}</style><body>'+banner.tag+'</body></html>';
+  frame.referrerPolicy='strict-origin';
+  frame.src=adDocument(banner.tag);
   slot.append(frame);
 }
 
 export function initBanner(){
-  if(location.origin!=='https://chameleonjp.com'||window.top!==window)return;
+  if(location.origin!=='https://chameleonjp.com'||!/^\/jimaku_challenge\/(?:index\.html)?$/.test(location.pathname)||window.top!==window)return;
   const slot=document.getElementById('sponsor');
+  if(!slot||slot.dataset.initialized)return;
+  slot.dataset.initialized='true';
   const draft=document.getElementById('draft');
   const game=document.getElementById('game'),results=document.getElementById('results');
   const mobile=navigator.userAgentData?.mobile===true||/iPhone|iPod|iPad|Android|Mobile/i.test(navigator.userAgent)||
     (navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
   const view=window.visualViewport;
+  const sending=new Set();
+  let previous='home',failed=false,blurDelay=0,pending=null;
+
+  function stopWaiting(){
+    pending?.disconnect();
+    pending=null;
+  }
   function refresh(){
     const screen=!game.hidden?'game':!results.hidden?'results':'home';
+    if(previous!==screen){
+      sending.clear();
+      stopWaiting();
+      if(screen==='home'||screen==='game'){
+        // One request at most per round. Never retry on focus, orientation
+        // or visibility changes. A new round may recover from a failed tag.
+        slot.replaceChildren();
+        failed=false;
+      }
+      previous=screen;
+    }
     const width=document.documentElement.clientWidth;
-    const keyboard=!!view&&view.scale===1&&window.innerHeight-view.height>100;
-    mountBanner(slot,bannerFor({screen,mobile,width,typing:document.activeElement===draft,keyboard}));
+    const keyboard=!!view&&Math.abs(view.scale-1)<0.02&&window.innerHeight-view.height>100;
+    const typing=document.activeElement===draft||!!blurDelay||sending.size>0;
+    const banner=failed||document.hidden?null:bannerFor({screen,mobile,width,typing,keyboard});
+    if(!banner||slot.firstElementChild||!window.IntersectionObserver){
+      stopWaiting();
+      mountBanner(slot,banner);
+      return;
+    }
+    reserve(slot,banner);
+    if(pending)return;
+    const watcher=new IntersectionObserver(entries=>{
+      if(pending!==watcher||!entries.at(-1)?.isIntersecting)return;
+      stopWaiting();
+      if(!slot.hidden&&!document.hidden)mountBanner(slot,banner);
+    });
+    pending=watcher;
+    watcher.observe(slot);
   }
+  window.addEventListener('message',event=>{
+    if(event.origin!=='null'||!event.source||event.source!==slot.firstElementChild?.contentWindow||
+       event.data!=='jimaku:ad-empty')return;
+    failed=true;
+    slot.replaceChildren();
+    refresh();
+  });
   const observer=new MutationObserver(refresh);
   for(const el of [game,results])observer.observe(el,{attributeFilter:['hidden']});
-  draft.addEventListener('focus',refresh);
-  draft.addEventListener('blur',()=>queueMicrotask(refresh));
+  observer.observe(slot,{attributeFilter:['aria-label']});
+  draft.addEventListener('focus',()=>{
+    clearTimeout(blurDelay);blurDelay=0;
+    refresh();
+  });
+  // Holding Send may blur the editor for longer than a normal tap during
+  // composition. Keep the ad hidden until release, without cancelling input.
+  document.getElementById('send').addEventListener('pointerdown',event=>{
+    if(mobile&&slot.hidden)sending.add(event.pointerId);
+  },true);
+  function afterBlur(){
+    clearTimeout(blurDelay);
+    blurDelay=setTimeout(()=>{blurDelay=0;refresh();},350);
+    refresh();
+  }
+  draft.addEventListener('blur',afterBlur);
+  for(const type of ['pointerup','pointercancel']){
+    window.addEventListener(type,event=>{
+      if(sending.delete(event.pointerId))afterBlur();
+    },true);
+  }
   view?.addEventListener('resize',refresh);
   window.addEventListener('resize',refresh);
+  document.addEventListener('visibilitychange',refresh);
   refresh();
 }

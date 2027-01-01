@@ -1,4 +1,4 @@
-import {createPainter,WIDTH,HEIGHT,FPS} from './captions.mjs';
+import {createPainter,WIDTH,HEIGHT,FPS} from './captions.mjs?v=9';
 import {END} from './rounds.mjs';
 import {videoPath} from './next-video.mjs';
 

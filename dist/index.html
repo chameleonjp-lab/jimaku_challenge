@@ -2,23 +2,26 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d1724"><meta property="og:title" content="生字幕｜30秒の字幕チャレンジ"><meta property="og:description" content="フィクションの速報を聞いてリアルタイムに字幕を送出しよう。"><meta property="og:image" content="https://chameleonjp.com/jimaku_challenge/assets/poster.jpg">
+<meta name="theme-color" content="#0d1724"><meta property="og:title" content="字幕チャレンジ｜30秒の架空ニュース"><meta property="og:description" content="フィクションの速報を聞いてリアルタイムに字幕を送出しよう。"><meta property="og:image" content="https://chameleonjp.com/jimaku_challenge/assets/poster.jpg">
 <meta property="og:url" content="https://chameleonjp.com/jimaku_challenge/"><link rel="canonical" href="https://chameleonjp.com/jimaku_challenge/">
 <meta name="twitter:card" content="summary_large_image"><meta property="og:type" content="website">
 <meta name="description" content="フィクションNEWSを聞きながら生放送に字幕を送る33秒のゲーム。自分の字幕が入った動画も保存できます。">
-<title>生字幕｜カメレオンJPの実験場</title>
-<link rel="stylesheet" href="style.css?v=3">
+<title>字幕チャレンジ｜カメレオンJPの実験場</title>
+<link rel="stylesheet" href="style.css?v=9">
 </head><body>
 <main class="app">
-<header><div class="brand"><span class="brand-icon">字</span><div><b>生字幕</b><small>カメレオンJPの実験場</small></div></div><span class="fiction"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q3 0 5-4m2-4q2-4 5-4h3m-3-3 3 3-3 3"/></svg>全23本からランダム</span></header>
+<header>
+<div class="brand"><span class="brand-icon" aria-hidden="true">CC</span><div><b>字幕チャレンジ</b><small>カメレオンJPの実験場</small></div></div>
+<label class="language"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg><select id="language" aria-label="Language"></select></label>
+</header>
 <section id="home" class="screen">
-<div class="tv home-tv"><img src="assets/poster.jpg" alt="ニューススタジオのキャスター"><div class="tv-top"><span class="news-label">フィクションNEWS</span><span class="standby">放送待機中</span></div><div class="preview-bottom"><div class="breaking">速報</div><div class="preview-head">生字幕チャレンジ</div></div></div>
+<div class="tv home-tv"><img src="assets/poster.jpg" alt="ニューススタジオのキャスター"><div class="tv-top"><span class="news-label">フィクションNEWS</span><span class="standby">放送待機中</span></div><div class="preview-bottom"><div class="breaking">速報</div><div class="preview-head">全23本からランダム</div></div></div>
 <div class="hero"><span class="eyebrow">ニュース 30秒 ＋ 最後の送出 3秒</span><h1>聞こえた言葉を、<br>生放送の字幕に。</h1><p>聞き取れたところから、短く区切って「送出」。<br>ひらがなでも漢字でも、読みが合えば同じ点です。</p></div>
 <div class="start-area">
-<button id="start" class="primary"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2v14L16 9Z" fill="currentColor"/></svg>放送開始<span>33秒</span></button>
-<button id="checkVoice" class="voice-check"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg><span>音声を確認</span></button>
+<button disabled id="start" class="primary"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2v14L16 9Z" fill="currentColor"/></svg><b>放送開始</b><span>33 s</span></button>
+<button disabled id="checkVoice" class="voice-check"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg><span>音声を確認</span></button>
 <audio id="voiceSample" preload="none" src="assets/intro.m4a"></audio><p id="voiceStatus" class="notice" role="status"></p><p id="homeError" class="error" role="alert"></p>
-<details><summary>遊び方と採点方法</summary><p>3秒のカウント後に放送が始まります。送出ボタンか、変換を確定した後の改行キーで字幕を送れます。最後の3秒も送出できます。入力したままの文字は採点されません。字幕を1件以上送ると、結果画面で自分の字幕入り動画を作成して保存できます。</p><p>「AI／えーあい」「子猫／子ネコ」などは同じ読みとして採点します。句読点・空白・全角半角は問いません。金額の違いや別の言葉は減点されます。</p><p>正確さ50点、送出の速さ25点、網羅率20点、余分な文字の少なさ5点。全23本がランダムに一巡します。</p></details></div>
+<details><summary>遊び方と採点方法</summary><p>3秒のカウント後に放送が始まります。送出ボタンか、変換を確定した後の改行キーで字幕を送れます。最後の3秒も送出できます。入力したままの文字は採点されません。字幕を1件以上送ると、結果画面で自分の字幕入り動画を作成して保存できます。</p><p id="kana">「AI／えーあい」「子猫／子ネコ」などは同じ読みとして採点します。句読点・空白・全角半角は問いません。金額の違いや別の言葉は減点されます。</p><p>正確さ50点、送出の速さ25点、網羅率20点、余分な文字の少なさ5点。全23本がランダムに一巡します。</p></details></div>
 </section>
 <section id="game" class="screen" hidden>
 <div class="game-status"><span id="status" role="status"><i></i> 生放送</span><div role="timer" id="timer" aria-label="残り時間">00:33</div><button id="quit" class="quiet">中止</button></div>
@@ -29,7 +32,7 @@
 <p class="notice game-note">最後の3秒も送出できます。未送出の文字は採点されません。</p>
 </section>
 <section id="results" class="screen" hidden>
-<div class="result-head"><span class="eyebrow">放送終了</span><h1 id="storyTitle" tabindex="-1">字幕成績</h1><div class="score" role="status"><strong id="score">0</strong><span>/ 100点</span></div><p id="accuracy"></p><p id="rank"></p><p id="totalSent" class="notice"></p><p id="best" class="notice"></p></div>
+<div class="result-head"><span class="eyebrow">放送終了</span><h1 id="storyTitle" tabindex="-1">字幕成績</h1><div class="score" role="status"><strong id="score">0</strong><span>/ 100</span></div><p id="accuracy"></p><p id="rank"></p><p id="totalSent" class="notice"></p><p id="best" class="notice"></p></div>
 <div class="metrics" id="metrics"></div>
 <section id="exportPanel" aria-label="字幕付き動画" hidden>
 <button type="button" id="makeMovie" class="secondary">字幕付き動画を作成</button>
@@ -45,8 +48,8 @@
 <div class="result-buttons"><button id="next" class="primary">次のニュースへ</button><button id="back" class="quiet">ホームへ</button></div>
 <section class="comparison"><h2>あなたが送出した字幕</h2><ol id="userTranscript"></ol></section>
 </section>
-<footer>ニュースの内容はすべてフィクションです。<br>音声　VOICEVOX Nemo（女声1）</footer></main>
 <aside id="sponsor" aria-label="広告" hidden></aside>
-<script type="module" src="game.js"></script>
-<script type="module">import {initBanner} from "./ad-slot.mjs?v=2";initBanner();</script>
+<footer><span id="fictionNote">ニュースの内容はすべてフィクションです。</span><br><a href="credits.txt" target="_blank" rel="noopener" id="voiceCredit">音声　VOICEVOX Nemo（女声1）</a></footer></main>
+<script type="module" src="game.js?v=9"></script>
+<script type="module">import {initBanner} from "./ad-slot.mjs?v=9";initBanner();</script>
 </body></html>
