@@ -1,5 +1,6 @@
-// The supplied synchronous tags use document.write. Keep them out of the
-// game's document and apart from its input, storage and video canvas.
+// The supplied tags write a nested banner document synchronously. Run them
+// in a dedicated layout frame. It shares the page origin, like a direct tag.
+// Never interpolate user input, storage, route parameters or subtitle data.
 const desktop={width:728,height:90,tag:`<!-- admax -->
 <script src="https://adm.shinobi.jp/s/b9305031b6479e54f05b328d5f466ea6"></script>
 <!-- admax -->`};
@@ -20,7 +21,9 @@ export function mountBanner(slot,banner){
   const frame=document.createElement('iframe');
   frame.title='広告';
   frame.width=banner.width;frame.height=banner.height;
-  frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');
+  // Without same-origin access AdMax cannot populate its own child frame.
+  frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+  frame.allow="camera 'none'; microphone 'none'; geolocation 'none'; display-capture 'none'; payment 'none'";
   frame.referrerPolicy='strict-origin-when-cross-origin';
   frame.srcdoc='<!doctype html><html lang="ja"><meta charset="utf-8"><style>html,body{margin:0;padding:0;font-size:0}</style><body>'+banner.tag+'</body></html>';
   slot.append(frame);
