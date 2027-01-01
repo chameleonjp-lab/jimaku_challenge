@@ -1,3 +1,4 @@
+import {dict,credit,lang} from './locale.mjs';
 import {cuts} from './cuts.mjs';
 import {END,HOLD} from './rounds.mjs';
 export const FPS=25, WIDTH=640, HEIGHT=360;
@@ -19,15 +20,17 @@ export function captionTrack(sent){
 }
 
 export function fitText(ctx,text){
-  const chars=Array.from(text);
+  const chars=typeof Intl.Segmenter==='function'
+    ?Array.from(new Intl.Segmenter(lang,{granularity:'grapheme'}).segment(text),x=>x.segment)
+    :Array.from(text);
   for(const size of [26,24,22,20,18,16,14,12,10,9,8,7,6]){
     ctx.font='bold '+size+'px '+fonts;
-    let line='',width=0;
+    let line='';
     const rows=[];
     for(const c of chars){
-      const add=ctx.measureText(c).width;
-      if(width+add>WIDTH-56&&line){rows.push(line);line='';width=0;}
-      line+=c;width+=add;
+      const next=ctx.measureText(line+c).width;
+      if(next>WIDTH-56&&line){rows.push(line);line='';}
+      line+=c;
     }
     if(line)rows.push(line);
     const height=Math.ceil(size*1.3);
@@ -54,13 +57,13 @@ export function createPainter(id,sent){
       layout=shown?fitText(ctx,shown.text):null;
     }
     ctx.textBaseline='middle';ctx.textAlign='left';ctx.font='bold 16px '+fonts;
-    const brand='フィクションNEWS';
+    const brand=dict.fiction||'フィクションNEWS';
     const brandWidth=Math.ceil(ctx.measureText(brand).width)+22;
     ctx.fillStyle='#e62c40';ctx.fillRect(12,12,brandWidth+4,30);
     ctx.fillStyle='#f7faff';ctx.fillRect(16,12,brandWidth,30);
     ctx.fillStyle='#112535';ctx.fillText(brand,27,28);
     const insert=cuts[id].some(([a,b])=>t>=a&&t<b);
-    const note=insert?'イメージ映像':t>=HOLD?'音声　VOICEVOX Nemo（女声1）':'';
+    const note=insert?(dict.video||'イメージ映像'):t>=HOLD?credit(lang):'';
     if(note){
       ctx.font='bold 14px '+fonts;
       const w=Math.ceil(ctx.measureText(note).width)+20;

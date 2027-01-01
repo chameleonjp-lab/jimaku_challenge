@@ -1,0 +1,124 @@
+字幕チャレンジ  /  Caption Challenge
+音声クレジット  /  Narration credits
+
+このゲームのニュースはすべてフィクションです。ゲーム用の原稿から各言語の
+音声を合成し、聞き取りやすいように音量、読み上げ速度、文の間を調整しました。
+動画を共有するときは、架空のニュースであることと音声クレジットを残してください。
+
+All stories are fictional. We synthesized the narration from scripts written for
+this game and adjusted the volume, speaking rate and pauses. When sharing a
+video, please keep its fictional news label and voice credits.
+
+https://chameleonjp.com/jimaku_challenge/credits.txt
+
+
+日本語  /  Japanese
+
+VOICEVOX Nemo（女声1）
+https://voicevox.hiroshiba.jp/nemo/term/
+
+
+タイ語  /  Thai
+
+MakHamTTS · Paradee Thai INT8 · PyThaiNLP, Wannaphong Phatthiyaphaibun
+https://huggingface.co/pythainlp/MakHamTTS
+FastThaiG2P · AWS Labs
+https://github.com/awslabs/FastThaiG2P
+Apache License 2.0 · https://www.apache.org/licenses/LICENSE-2.0
+
+
+韓国語・インドネシア語・トルコ語  /  Korean, Indonesian and Turkish
+
+eSpeak NG  ·  ko+f3, id+f3, tr+f3
+Jonathan Duddington (eSpeak), Reece H. Dunn and the eSpeak NG contributors
+ソフトウェア  /  Software  ·  GNU GPL 3.0 or later
+https://github.com/espeak-ng/espeak-ng
+
+
+その他の言語  /  Other languages
+
+Piper  ·  The Home Assistant Authors
+ソフトウェア  /  Software  ·  GNU GPL 3.0 or later
+https://github.com/OHF-Voice/piper1-gpl
+
+音声モデルの配布元  /  Voice model collection  ·  Rhasspy, MIT repository label
+https://huggingface.co/rhasspy/piper-voices
+
+ゲームで配信するのは合成済みの音声です。Piperのモデル本体や元の録音は
+同梱していません。次の一覧では、各モデルの説明書に記載された学習用データの
+出典とライセンスを紹介します。
+
+The game includes synthesized audio. It does not distribute the Piper models
+or original training recordings. The dataset credits and licenses below refer
+to the training material identified in each model card.
+
+英語  /  English  ·  en_US-ljspeech-medium
+The LJ Speech Dataset (2017)  ·  Public domain in the US
+Linda Johnson (LibriVox recordings), Keith Ito (alignment and annotation)
+https://keithito.com/LJ-Speech-Dataset/
+https://brycebeattie.com/files/tts/
+https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD
+
+スペイン語  /  Spanish  ·  es_ES-sharvard-medium  ·  speaker 1 (F)
+Sharvard (2013)  ·  LISTA Consortium  ·  CC BY 3.0
+Martin Cooke, Maria Luisa Garcia Lecumberri, Vincent Aubanel
+https://doi.org/10.7488/ds/133
+https://datashare.ed.ac.uk/handle/10283/574
+https://huggingface.co/rhasspy/piper-voices/blob/main/es/es_ES/sharvard/medium/MODEL_CARD
+
+フランス語  /  French  ·  fr_FR-siwis-medium
+The SIWIS French Speech Synthesis Database, 2016 (2017)  ·  CC BY 4.0
+Junichi Yamagishi, Pierre-Edouard Honnet, Philip Garner, Alexandros Lazaridis
+University of Edinburgh, Centre for Speech Technology Research
+https://doi.org/10.7488/ds/1705
+https://datashare.ed.ac.uk/handle/10283/2353
+https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/siwis/medium/MODEL_CARD
+
+ロシア語  /  Russian  ·  ru_RU-natasha-medium
+SOVA TTS, Natasha  ·  SOVA.ai  ·  CC BY 4.0
+https://sova.ai/ru/dataset/
+http://dataset.sova.ai/SOVA-TTS/natasha
+https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/natasha/medium/MODEL_CARD
+
+ベトナム語  /  Vietnamese  ·  vi_VN-vais1000-medium
+VAIS-1000, A Vietnamese Speech Synthesis Corpus (2018)  ·  CC BY 4.0
+Quoc Truong Do, Chi Mai Luong  ·  IEEE DataPort
+https://doi.org/10.21227/H2B887
+https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus
+https://huggingface.co/rhasspy/piper-voices/blob/main/vi/vi_VN/vais1000/medium/MODEL_CARD
+
+以下の4モデル  /  The following four models
+Nabu Casa Voice Datasets  ·  Nabu Casa and the contributing speakers  ·  CC0
+https://github.com/OHF-Voice/voice-datasets
+
+ドイツ語  /  German  ·  de_DE-kerstin-medium
+https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/kerstin/medium/MODEL_CARD
+
+イタリア語  /  Italian  ·  it_IT-paola-medium
+https://huggingface.co/rhasspy/piper-voices/blob/main/it/it_IT/paola/medium/MODEL_CARD
+
+ポルトガル語（ブラジル）  /  Brazilian Portuguese  ·  pt_BR-cadu-medium
+https://huggingface.co/rhasspy/piper-voices/blob/main/pt/pt_BR/cadu/medium/MODEL_CARD
+
+中国語（簡体字・繁体字）  /  Chinese  ·  zh_CN-chaowen-medium (超文)
+簡体字版と繁体字版はそれぞれの原稿を同じ標準中国語の声で読み上げます。
+The Simplified and Traditional Chinese scripts use the same Mandarin voice.
+https://huggingface.co/rhasspy/piper-voices/blob/main/zh/zh_CN/chaowen/medium/MODEL_CARD
+
+基となったモデル  /  Base models
+Cadu  ·  rdh (nl_BE, CC0)
+Kerstin, Paola, Chaowen, Sharvard, SIWIS, Natasha and VAIS-1000
+  ·  hifi_tts_92 (Hi-Fi TTS, reader 92, Cori Samuel)
+LJ Speech  ·  trained from scratch
+
+
+ライセンスへのリンク  /  License links
+
+CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+GNU GPL 3.0
+https://www.gnu.org/licenses/gpl-3.0.html

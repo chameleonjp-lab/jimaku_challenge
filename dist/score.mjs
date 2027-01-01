@@ -51,11 +51,26 @@ function units(parts) {
   return out;
 }
 export function normalize(text){return units([{text}]).map(v=>v.c);}
-export function evaluate(sent,lines) {
+// Keep language-specific letters and tone marks significant.
+export function letters(text,locale){
+  return Array.from(text.normalize('NFKC').toLocaleLowerCase(locale).normalize('NFC')
+    .replace(/[\p{P}\p{Z}\p{C}\s]/gu,''));
+}
+export function evaluate(sent,lines,locale='ja') {
+  if(locale!=='ja'){
+    const ref=lines.flatMap(({text,start,end})=>{
+      const chars=letters(text,locale);
+      return chars.map((c,i)=>({c,time:start+(end-start)*(i+.5)/chars.length}));
+    });
+    return compare(ref,sent.flatMap(({text,time})=>letters(text,locale).map(c=>({c,time}))).slice(0,4200));
+  }
   const ref=lines.flatMap(({codes,start,end})=>codes.map((code,i)=>({
     c:String.fromCharCode(0x30a0+code),time:start+(end-start)*(i+.5)/codes.length
   })));
   const typed=units(sent).slice(0,4200);
+  return compare(ref,typed);
+}
+function compare(ref,typed){
   const n=ref.length,m=typed.length;
   const d=Array.from({length:n+1},()=>new Uint16Array(m+1));
   for(let i=1;i<=n;i++)d[i][0]=i;
