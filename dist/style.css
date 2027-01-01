@@ -186,5 +186,5 @@ details[open] summary::after{transform:translateY(1px) rotate(225deg)}
 /* Separate from the controls, in normal document flow, never pinned. */
 #sponsor{margin:12px auto 0;padding-bottom:max(12px,env(safe-area-inset-bottom));text-align:center;font-size:11px;line-height:1.4;color:#92a6bf}
 #sponsor::before{content:"広告";display:block;margin-bottom:5px}
-#sponsor iframe{display:block;margin:0 auto;border:0;background:transparent}
+#sponsor iframe{color-scheme:normal;display:block;margin:0 auto;border:0;background:transparent}
 @media(min-width:728px) and (pointer:fine){html{scrollbar-gutter:stable}}
