@@ -37,21 +37,24 @@ async function test(browser,engine,code,i){
       window.tones=[];
       const original=AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start=function(...args){window.tones.push([performance.now(),this.buffer?.duration]);return original.apply(this,args);};
-      if(stall){
+      if(stall==='de'||stall==='en'){
         window.openAttempts=[];
         const play=HTMLMediaElement.prototype.play;
         HTMLMediaElement.prototype.play=function(){
           if(this.id==='news'&&this.src.startsWith('blob:')){
             window.openAttempts.push(this.src);
-            if(window.openAttempts.length===1){
+            if(stall==='de'&&window.openAttempts.length===1){
               this.removeAttribute('src');this.load();
               return new Promise(()=>{});
+            }
+            if(stall==='en'&&window.openAttempts.length===2){
+              return play.apply(this,arguments).then(()=>new Promise(()=>{}));
             }
           }
           return play.apply(this,arguments);
         };
       }
-    },code==='de');
+    },code);
     await page.goto(origin+'?lang='+code);
     await page.waitForSelector('#start:enabled');
     assert.equal(await page.getAttribute('html','lang'),code);

@@ -108,11 +108,26 @@ function loadingTimeout(id){
   clearTimeout(watchdog);
   watchdog=setTimeout(()=>{if(id===activeId&&!retryDirect())abort(tr('error'));},state==='loading'?25000:15000);
 }
+// On WebKit a streaming seek can keep play() pending at HAVE_CURRENT_DATA
+// even while audio and the clock are advancing. Require actual progress,
+// not just a play event or a resolved seek, before unlocking the editor.
+async function playMedia(id){
+  const start=video.currentTime;
+  let timer;
+  try{
+    await Promise.race([video.play(),new Promise(resolve=>{
+      timer=setInterval(()=>{
+        if(id!==activeId||(!video.paused&&!video.seeking&&!video.error&&
+           video.readyState>=2&&video.currentTime>start+.01))resolve();
+      },40);
+    })]);
+  }finally{clearInterval(timer);}
+}
 async function goLive(id){
   if(id!==activeId)return;
   state='starting';$('resume').hidden=true;loadingTimeout(id);
   try{
-    await video.play();if(id!==activeId)return;
+    await playMedia(id);if(id!==activeId)return;
     clearTimeout(watchdog);commitDraw();state='live';
     void nextVideo.prepare(deck);
     draft.value='';composing=false;$('charCount').textContent=tr('chars',0);
@@ -121,10 +136,21 @@ async function goLive(id){
     lastMediaTime=video.currentTime;lastMediaChange=performance.now();armHold(id);update(id);
   }catch(e){handleFailure(e,id);}
 }
+function reopenLocal(){
+  if(state!=='loading'||!objectUrl||!roundData||reopened)return false;
+  reopened=true;
+  const next=++activeId;
+  releaseMedia();
+  try{objectUrl=URL.createObjectURL(roundData);}
+  catch{abort(tr('error'));return true;}
+  cue(next);
+  return true;
+}
 // A browser may decline a local video URL. Retry the same edition once
 // from its normal URL, without advancing the deck or starting a second timer.
 function retryDirect(){
-  if(lang!=='ja'||!objectUrl || !['loading','countdown','starting','ready'].includes(state))return false;
+  if(lang!=='ja')return reopenLocal();
+  if(!objectUrl || !['loading','countdown','starting','ready'].includes(state))return false;
   const id=++activeId;
   cancelAnimationFrame(raf);
   releaseMedia();roundData=null;
@@ -209,18 +235,12 @@ async function cue(id){
   // complete local MP4. Reopen those exact bytes once, before the count-in.
   if(objectUrl&&roundData&&!reopened){
     openAlarm=setTimeout(()=>{
-      if(id!==activeId||state!=='loading'||video.readyState!==0)return;
-      reopened=true;
-      const next=++activeId;
-      releaseMedia();
-      try{objectUrl=URL.createObjectURL(roundData);}
-      catch{abort(tr('error'));return;}
-      cue(next);
+      if(id===activeId)reopenLocal();
     },2500);
   }
   try{
     // Open the media from the tap. Hold its first frame for a separate count-in.
-    await video.play();if(id!==activeId)return;
+    await playMedia(id);if(id!==activeId)return;
     clearTimeout(openAlarm);
     video.pause();video.currentTime=0;
     await waitTone();if(id!==activeId)return;
