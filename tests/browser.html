@@ -31,10 +31,16 @@ function prepare(){
  for(let i=ended;i<limit;i++){
   const [w,h]=sizes[i];
   const f=document.createElement('iframe'),box=document.createElement('div'),b=document.createElement('b');
-  const k=reports[i].id;f.width=w;f.height=h;f.src='./index.html';
+  const k=reports[i].id;f.width=w;f.height=h;f.src='./index.html?lang=ja';
   b.textContent=k+'　'+w+' × '+h;
-  f.onload=()=>{
+  f.onload=async()=>{
     f.contentDocument.getElementById('qa')?.remove();
+    // The Japanese UI dictionary is loaded asynchronously after the document.
+    const deadline=performance.now()+10000;
+    while(f.contentDocument.getElementById('start').disabled){
+      if(performance.now()>deadline){$('status').textContent=k+' 日本語の読み込み失敗';return;}
+      await new Promise(resolve=>setTimeout(resolve,25));
+    }
     if(++loaded===all.length) {
       if(!ended){$('run').disabled=false;$('status').textContent='準備完了';}
       else play();

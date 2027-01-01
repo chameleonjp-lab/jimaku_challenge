@@ -86,6 +86,21 @@ async function test(browser,engine,code,i){
       assert.deepEqual(bad,[],[code,h,y,JSON.stringify(bad)].join(' '));
     }
     await page.fill('#draft','字幕');
+    const preflight=await page.evaluate(()=>{
+      const rect=send.getBoundingClientRect();
+      const finger=(event,offset=0,primary=true)=>send.dispatchEvent(new PointerEvent(event,{button:0,pointerType:'touch',pointerId:42,bubbles:true,cancelable:true,isPrimary:primary,clientX:rect.left+15+offset,clientY:rect.top+15}));
+      const click=()=>send.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+      finger('pointerdown');finger('pointercancel');finger('pointerup');click();
+      finger('pointerdown');finger('pointerup',-33);click();
+      finger('pointerdown');finger('lostpointercapture');finger('pointerup');click();
+      finger('pointerdown',0,false);finger('pointerup',0,false);
+      draft.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,which:229,bubbles:true}));
+      draft.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',shiftKey:true,bubbles:true}));
+      draft.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertLineBreak',bubbles:true,cancelable:true}));
+      draft.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',bubbles:true}));
+      return [sentLog.querySelectorAll('time').length,draft.value,sponsor.hidden,document.activeElement.id];
+    });
+    assert.deepEqual(preflight,[0,'字幕',true,'draft']);
     await page.evaluate(()=>{
       draft.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
       draft.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}));
