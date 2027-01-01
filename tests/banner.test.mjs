@@ -26,7 +26,9 @@ for(const mobile of [false,true]){
           assert.equal(frame.height,mobile?50:90);
           assert.ok(frame.width<=width);
           assert.equal(frame.srcdoc.match(/<script/g).length,1);
-          assert.ok(!frame.sandbox.includes('allow-same-origin')&&!frame.sandbox.includes('allow-top-navigation'));
+          assert.ok(frame.sandbox.includes('allow-same-origin')&&frame.sandbox.includes('allow-scripts'));
+          assert.ok(!frame.sandbox.includes('allow-top-navigation'));
+          assert.ok(frame.allow.includes("microphone 'none'")&&frame.allow.includes("camera 'none'"));
           assert.ok(frame.srcdoc.includes('https://adm.shinobi.jp/s/'+(mobile?'4f28964275f43ecf3e111381d717e0e0':'b9305031b6479e54f05b328d5f466ea6')));
         }
       }
