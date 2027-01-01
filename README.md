@@ -45,3 +45,11 @@ node tests/export.test.mjs
 ## 確認方法
 
 音声の検査には FFmpeg と NumPy を使います。mobile.cjs は Playwright の Chromium と WebKit で動きます。必要に応じて CHROMIUM_PATH と WEBKIT_PATH を指定してください。画面の表示位置だけを変えるケース、変換中の改行、送出ボタンのタップ、最後の3秒、広告位置を検査します。本番のURLへのリクエストをローカルファイルと模擬広告に差し替えます。XアプリやiPhone実機での検証は別途必要です。
+
+## ニュース画面の設計
+
+キャスターと差し込み映像は録画を使い、送出した字幕、放送状態、タイマーは画面に重ねます。字幕入力中は、キーボードを除いた表示範囲の高さと上端に合わせて映像を縮め、入力欄と送出ボタンを残します。広告は入力欄から離し、スマートフォンの入力中は非表示にします。
+
+放送中の残り時間と字幕を出した時刻は動画の再生位置で決めます。再生の開始通知が届かなくても、再生位置が進んでいれば入力を受け付けます。速報音は本編の前だけで鳴らし、途中で同じ動画を読み直してもカウントを引き継ぎます。保存時は動画の各コマに字幕を描き、アクセントや声調が付いた文字の途中で改行しないようにします。
+
+[共通ハーネス](https://github.com/chameleonjp-lab/chameleonjp-browser-game-harness) で参照した箇所は、画面とキーボードが references/ui-input/name-keyboard.md と references/ui-input/mobile-surface-contract.md、字幕の改行が references/ui/locale-quality.md、動画と音の検査が references/visual/result-video.md と references/audio/rendered-cue-audit.md です。

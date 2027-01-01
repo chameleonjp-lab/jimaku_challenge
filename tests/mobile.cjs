@@ -47,6 +47,9 @@ async function test(browser,engine,code,i){
               this.removeAttribute('src');this.load();
               return new Promise(()=>{});
             }
+            if(stall==='de'&&window.openAttempts.length===2){
+              return Promise.reject(new DOMException('Simulated decoder error','NotSupportedError'));
+            }
             if(stall==='en'&&window.openAttempts.length===2){
               return play.apply(this,arguments).then(()=>new Promise(()=>{}));
             }
@@ -65,7 +68,7 @@ async function test(browser,engine,code,i){
     assert.equal(await page.innerText('#homeError'),'');
     if(await page.isVisible('#resume'))await page.locator('#resume').tap();
     await page.waitForSelector('#send:enabled');
-    if(code==='de')assert.equal(await page.evaluate(()=>new Set(window.openAttempts).size),2);
+    if(code==='de')assert.equal(await page.evaluate(()=>new Set(window.openAttempts).size),3);
     assert.equal(await page.evaluate(()=>news.duration),33);
     const tones=await page.evaluate(()=>window.tones);
     assert.equal(tones.length,3,'countdown '+JSON.stringify(tones));

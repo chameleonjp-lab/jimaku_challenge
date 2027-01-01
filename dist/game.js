@@ -18,7 +18,9 @@ const count=n=>lang==='ja'?n+'件':tr('count',n);
 const ids=reports.map(r=>r.id);
 const nextVideo=new NextVideo(ids);
 let report=null,deck={},pending=null,sampleId=0,objectUrl=null,roundData=null;
-let openAlarm=0,reopened=false;
+let openAlarm=0;
+const recovered=new Set();
+let countStep=0,nextCueAt=0;
 function pick(){
   try{
     const stored=localStorage.getItem(deckKey);
@@ -44,7 +46,8 @@ function screen(next){
   fitViewport();
 }
 function reset(){
-  reopened=false;
+  recovered.clear();
+  countStep=0;nextCueAt=0;
   press=null;ignoreClickUntil=0;sent=[];composing=false;draft.value='';draft.disabled=true;send.disabled=true;
   const p=document.createElement('li');p.className='empty';p.textContent=tr('empty');$('sentLog').replaceChildren(p);
   $('captionOutput').textContent=tr('waiting');$('sentCount').textContent=count(0);$('charCount').textContent=tr('chars',0);
@@ -136,10 +139,12 @@ async function goLive(id){
     lastMediaTime=video.currentTime;lastMediaChange=performance.now();armHold(id);update(id);
   }catch(e){handleFailure(e,id);}
 }
-function reopenLocal(){
-  if(state!=='loading'||!objectUrl||!roundData||reopened)return false;
-  reopened=true;
+function reopenLocal(reason){
+  // Bound retries independently for a silent stall and a decoder error.
+  if(!['loading','countdown','starting'].includes(state)||!objectUrl||!roundData||recovered.has(reason))return false;
+  recovered.add(reason);
   const next=++activeId;
+  cancelAnimationFrame(raf);
   releaseMedia();
   try{objectUrl=URL.createObjectURL(roundData);}
   catch{abort(tr('error'));return true;}
@@ -149,7 +154,7 @@ function reopenLocal(){
 // A browser may decline a local video URL. Retry the same edition once
 // from its normal URL, without advancing the deck or starting a second timer.
 function retryDirect(){
-  if(lang!=='ja')return reopenLocal();
+  if(lang!=='ja')return reopenLocal('decode');
   if(!objectUrl || !['loading','countdown','starting','ready'].includes(state))return false;
   const id=++activeId;
   cancelAnimationFrame(raf);
@@ -233,9 +238,9 @@ async function cue(id){
   loadingTimeout(id);
   // WebKit can leave play() pending without metadata or an error for a
   // complete local MP4. Reopen those exact bytes once, before the count-in.
-  if(objectUrl&&roundData&&!reopened){
+  if(objectUrl&&roundData&&!recovered.has('stall')){
     openAlarm=setTimeout(()=>{
-      if(id===activeId)reopenLocal();
+      if(id===activeId)reopenLocal('stall');
     },2500);
   }
   try{
@@ -245,13 +250,18 @@ async function cue(id){
     video.pause();video.currentTime=0;
     await waitTone();if(id!==activeId)return;
     $('countdown').classList.remove('connecting');clearTimeout(watchdog);state='countdown';
-    const begin=performance.now();let last=0;
+    // A failed local seek may reload the same story in mid-count.
+    // Keep the round's place, so a recovery never replays a chime.
     function count(){
       if(id!==activeId||state!=='countdown')return;
-      const left=3-(performance.now()-begin)/1000;
-      if(left<=0){stopTone();goLive(id);return;}
-      if(last!==Math.ceil(left)){last=Math.ceil(left);playTone(last);}
-      $('countdown').textContent=String(Math.ceil(left));raf=requestAnimationFrame(count);
+      const now=performance.now();
+      if(now>=nextCueAt){
+        if(countStep===3){stopTone();goLive(id);return;}
+        playTone(3-countStep);
+        countStep++;
+        nextCueAt=now+1000;
+      }
+      $('countdown').textContent=String(4-countStep);raf=requestAnimationFrame(count);
     }
     count();
   }catch(e){if(id===activeId)clearTimeout(openAlarm);handleFailure(e,id);}
