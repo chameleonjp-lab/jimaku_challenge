@@ -36,7 +36,8 @@ export function applyLanguage(code,strings){
     'summary':'help','details p:first-of-type':'how','details p:last-of-type':'rules','#quit':'quit','#resume':'resume',
     '.editor label':'input','#send':'send','.log h2':'history','.game-note':'last','.result-head .eyebrow':'ended',
     '#storyTitle':'score','#makeMovie':'make','#cancelMovie':'cancel','#saveMovie':'save','#shareMovie':'share',
-    '#next':'next','#back':'home','.comparison h2':'yours','#fictionNote':'disclaimer'};
+    '#next':'next','#retry':'retry','#soundOn':'soundOn','.sound-row label span':'chime','#answerTitle':'script',
+    '.legend .hit':'got','.legend .miss':'missed','#detailTitle':'detail','#back':'home','.comparison h2':'yours','#fictionNote':'disclaimer'};
   document.documentElement.lang=code;
   document.title=t('title')+'｜'+(code==='ja'?'カメレオンJPの実験場':'Chameleon JP');
   document.querySelector('.brand small').textContent=code==='ja'?'カメレオンJPの実験場':'Chameleon JP';

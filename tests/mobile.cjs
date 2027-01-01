@@ -35,6 +35,7 @@ async function test(browser,engine,code,i){
   try{
     await page.addInitScript(stall=>{
       window.tones=[];
+      window.scriptText=()=>document.getElementById('script').textContent;
       const original=AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start=function(...args){window.tones.push([performance.now(),this.buffer?.duration]);return original.apply(this,args);};
       if(stall==='de'||stall==='en'){
@@ -132,6 +133,8 @@ async function test(browser,engine,code,i){
     await page.evaluate(()=>{window.setVisible(innerHeight,0);visualViewport.dispatchEvent(new Event('resize'));});
     await page.waitForSelector('#results:visible');
     assert.deepEqual(await page.locator('#userTranscript span').allTextContents(),['字幕','next','3','final <b>']);
+    assert.equal(await page.locator('#script li').count(),6);
+    assert.equal(await page.evaluate(()=>scriptText().length>40),true);
     await page.locator('#sponsor').scrollIntoViewIfNeeded();await page.waitForSelector('#sponsor iframe');
     const pos=await page.evaluate(()=>{
       const rect=q=>document.querySelector(q).getBoundingClientRect();
@@ -140,6 +143,25 @@ async function test(browser,engine,code,i){
     assert.ok(pos[0]<=pos[1]&&pos[2]<=pos[3]&&pos[4]<=pos[5],JSON.stringify(pos));
     await page.waitForTimeout(220);
     assert.equal(ads.length,1);assert.ok(ads[0].endsWith('4f28964275f43ecf3e111381d717e0e0'));
+    // The same story again: no new draw, leftover text is sent, and it is compared with the last try.
+    const deck=()=>page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k.includes('shuffle'))));
+    const drawn=await deck(),opening=await page.locator('#script li').first().textContent(),whole=await page.evaluate(()=>scriptText());
+    assert.equal(await page.isVisible('#delta'),false);
+    await page.locator('#retry').tap();await page.waitForSelector('#send:enabled');
+    assert.equal(await deck(),drawn);
+    await page.evaluate(()=>news.currentTime=2.5);await page.waitForFunction(()=>!news.seeking&&news.currentTime>2.5);
+    await page.fill('#draft',opening);await page.locator('#send').tap();
+    await page.waitForSelector('#hitBadge:not(.none)');
+    assert.ok(await page.locator('#captionOutput .hit').count());
+    const inside=await page.evaluate(()=>{const a=hitBadge.getBoundingClientRect(),b=tv.getBoundingClientRect();return a.left>=b.left&&a.right<=b.right&&a.top>=b.top&&a.bottom<=b.bottom;});
+    assert.ok(inside,'badge inside the picture');
+    await page.evaluate(()=>news.currentTime=32);await page.waitForFunction(()=>!news.seeking);
+    await page.fill('#draft',opening);
+    await page.waitForSelector('#results:visible');
+    assert.equal(await page.evaluate(()=>scriptText()),whole);
+    assert.equal(await page.isVisible('#delta'),true);
+    assert.ok(await page.locator('#script .hit').count());
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     assert.deepEqual(errors,[]);
     console.log('PASS',engine,code,width,'ad top',pos[6],'cues',tones.map(v=>Math.round(v[0]-tones[0][0])));
   }catch(e){

@@ -1,12 +1,12 @@
-import {lang,dict,t as tr,languages,storageKey,initialLanguage,getJSON,applyLanguage} from './locale.mjs';
+import {lang,dict,t as tr,languages,storageKey,initialLanguage,getJSON,applyLanguage} from './locale.mjs?v=10';
 import {dub,loadPack} from './broadcast.mjs';
-import {armTone,playTone,stopTone,waitTone} from './bulletin.mjs';
+import {armTone,playHit,playTone,stopTone,waitTone} from './bulletin.mjs?v=10';
 import {maySend,phase,HOLD,END as duration} from './rounds.mjs';
-import {NextVideo,videoPath} from './next-video.mjs';
+import {NextVideo,fetchVideo,videoPath} from './next-video.mjs?v=10';
 import {reports} from './news.mjs';
-import {evaluate} from './score.mjs?v=9';
+import {evaluate,judge} from './score.mjs?v=10';
 import {cuts} from './cuts.mjs';
-import {clearExport,offerExport} from './export-panel.mjs?v=9';
+import {clearExport,offerExport} from './export-panel.mjs?v=10';
 const $=id=>document.getElementById(id), home=$('home'),game=$('game'),results=$('results'),video=$('news'),draft=$('draft'),send=$('send');
 
 let state='home',sent=[],composing=false,activeId=0,raf=0,watchdog=0,lastMediaTime=0,lastMediaChange=0,holdAlarm=0;
@@ -21,7 +21,31 @@ let report=null,deck={},pending=null,sampleId=0,objectUrl=null,roundData=null;
 let openAlarm=0;
 const recovered=new Set();
 let countStep=0,nextCueAt=0;
-function pick(){
+// The news just played. A retry reuses it without drawing from the deck. An
+// interrupted broadcast also comes back instead of being lost.
+let latest=null,replaying=false,interrupted=false;
+let caught=new Set(),streak=0,badgeTimer=0;
+let storyKey='namajimaku.story.v1';
+const chimeKey='caption.chime.v1',chime=$('chime');
+try{chime.checked=localStorage.getItem(chimeKey)!=='off';}catch{}
+chime.onchange=()=>{try{localStorage.setItem(chimeKey,chime.checked?'on':'off');}catch{}};
+// Text and hits come from the player and the script. Never parse them as HTML.
+function paint(el,runs){
+  el.replaceChildren(...runs.map(({text,hit})=>{
+    if(!hit)return document.createTextNode(text);
+    const b=document.createElement('b');b.className='hit';b.textContent=text;return b;
+  }));
+}
+// If the script could not be loaded, show the reading used for scoring.
+const script=()=>report.lines.map((line,i)=>line.text??stories?.[Number(report.id)-1]?.[i]??
+  line.codes.map(c=>String.fromCharCode(0x30a0+c)).join(''));
+function pick(again){
+  replaying=again&&!!latest;
+  if(replaying){
+    report=latest.report;roundData=latest.data;
+    if(roundData)try{objectUrl=URL.createObjectURL(roundData);}catch{}
+    return;
+  }
   try{
     const stored=localStorage.getItem(deckKey);
     if(stored)deck=JSON.parse(stored);
@@ -29,12 +53,13 @@ function pick(){
   const {round,data}=nextVideo.take(deck);
   pending=round;
   report=reports.find(r=>r.id===pending.last);
-  roundData=data;
+  roundData=data;latest=null;
   if(data&&lang==='ja'){
     try{objectUrl=URL.createObjectURL(data);}catch{}
   }
 }
 function commitDraw(){
+  if(replaying)return;
   deck=pending;
   try{localStorage.setItem(deckKey,JSON.stringify(deck));}catch{}
 }
@@ -47,6 +72,7 @@ function screen(next){
 }
 function reset(){
   recovered.clear();
+  interrupted=false;caught=new Set();streak=0;hideBadge();
   countStep=0;nextCueAt=0;
   press=null;ignoreClickUntil=0;sent=[];composing=false;draft.value='';draft.disabled=true;send.disabled=true;
   const p=document.createElement('li');p.className='empty';p.textContent=tr('empty');$('sentLog').replaceChildren(p);
@@ -58,6 +84,14 @@ function reset(){
   $('confirmation').textContent=tr('only');
   $('onAir').classList.remove('footage');
 }
+function hideBadge(){clearTimeout(badgeTimer);$('hitBadge').hidden=true;}
+function showBadge(text,hit){
+  const badge=$('hitBadge');
+  hideBadge();
+  badge.textContent=text;badge.classList.toggle('none',!hit);
+  void badge.offsetWidth;badge.hidden=false;
+  badgeTimer=setTimeout(hideBadge,1500);
+}
 function releaseMedia(){
   clearTimeout(openAlarm);
   video.removeAttribute('src');
@@ -66,11 +100,12 @@ function releaseMedia(){
 }
 function cleanup(){
   roundLoad?.abort();stopTone();activeId++;cancelAnimationFrame(raf);clearTimeout(holdAlarm);clearTimeout(watchdog);
-  video.pause();releaseMedia();draft.blur();draft.disabled=true;send.disabled=true;
+  hideBadge();video.pause();releaseMedia();draft.blur();draft.disabled=true;send.disabled=true;
 }
-function abort(message=''){
+function abort(message='',keep=false){
+  const lost=keep&&state==='live'?{report,data:roundData}:null;
   screen('home');cleanup();$('start').disabled=false;$('homeError').textContent=message;
-  roundData=null;clearExport();nextVideo.clear();window.scrollTo(0,0);
+  roundData=null;latest=lost;interrupted=!!lost;clearExport();nextVideo.clear();window.scrollTo(0,0);
 }
 function time(){return Math.min(duration,Math.max(0,video.currentTime));}
 function paintTime(t){
@@ -101,7 +136,7 @@ function update(id){
   if(id!==activeId||state!=='live')return;
   const t=time();
   if(t!==lastMediaTime){lastMediaTime=t;lastMediaChange=performance.now();}
-  else if(performance.now()-lastMediaChange>6000){abort(tr('interrupted'));return;}
+  else if(performance.now()-lastMediaChange>6000){abort(tr('interrupted'),true);return;}
   paintTime(t);
   $('progress').style.transform='scaleX('+(t/duration)+')';
   if(t>=duration||video.ended){finish();return;}
@@ -132,7 +167,7 @@ async function goLive(id){
   try{
     await playMedia(id);if(id!==activeId)return;
     clearTimeout(watchdog);commitDraw();state='live';
-    void nextVideo.prepare(deck);
+    if(!replaying||!nextVideo.slot?.data)void nextVideo.prepare(deck);
     draft.value='';composing=false;$('charCount').textContent=tr('chars',0);
     $('onAir').textContent='LIVE';$('countdown').hidden=true;
     $('status').lastChild.textContent=tr('live');send.disabled=false;$('editorHint').textContent=tr('hint');
@@ -175,14 +210,15 @@ function handleFailure(e,id){
     };
   }else if(!retryDirect())abort(tr('error'));
 }
-function start(){
+function start(again=false){
   if(!ready||!['home','results'].includes(state))return;
   armTone();
-  clearExport();pick();
+  clearExport();pick(again||interrupted);
   stopVoiceSample();$('homeError').textContent='';reset();const id=++activeId;
   screen('loading');window.scrollTo(0,0);draft.disabled=false;draft.focus({preventScroll:true});
   $('start').disabled=true;
-  if(lang!=='ja')prepareDub(id);
+  if(replaying&&objectUrl)cue(id);
+  else if(lang!=='ja')prepareDub(id);
   else if(!objectUrl&&/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent))prepareLocal(id);
   else cue(id);
 }
@@ -194,7 +230,7 @@ async function prepareLocal(id){
   $('countdown').classList.add('connecting');$('countdown').textContent=tr('loading');
   loadingTimeout(id);
   try{
-    const response=await fetch(videoPath(report.id),{signal,mode:'same-origin'});
+    const response=await fetchVideo(report.id,{signal});
     if(response.status===200){
       const data=await response.blob();
       if(id!==activeId)return;
@@ -215,7 +251,7 @@ async function prepareDub(id){
     try{
       let data=roundData;
       if(!data){
-        const r=await fetch(videoPath(report.id),{signal,mode:'same-origin'});
+        const r=await fetchVideo(report.id,{signal});
         if(r.status!==200)throw Error('Missing video');
         data=await r.blob();
       }
@@ -281,36 +317,85 @@ function submit(explicit=false){
     $('confirmation').textContent=tr('limit');return;
   }
   sent.push({text,time:second});draft.value='';$('charCount').textContent=tr('chars',0);
-  $('captionOutput').textContent=text;
+  // Only what has already been read out can be confirmed, so this never gives
+  // away the rest of the script.
+  const check=judge(sent,report.lines,script(),lang,second+1);
+  const mine=check.captions.at(-1);
+  const found=check.words.filter(w=>w.hit&&!caught.has(w.key));
+  for(const w of found)caught.add(w.key);
+  const hit=found.length>0;
+  streak=hit?streak+1:0;
+  const praise=hit?tr('hits',found.length)+(streak>1?' ・ '+tr('combo',streak):''):tr('nohit');
+  showBadge(praise,hit);
+  if(hit&&chime.checked)playHit(streak);
+  paint($('captionOutput'),mine);
   $('sentCount').textContent=count(sent.length);
   const log=$('sentLog');
   log.querySelector('.empty')?.remove();
   const li=document.createElement('li'),clock=document.createElement('time'),span=document.createElement('span');
   clock.textContent='00:'+String(Math.floor(second)).padStart(2,'0');
-  span.textContent=text;li.append(clock,span);log.prepend(li);log.scrollTop=0;
+  paint(span,mine);li.append(clock,span);log.prepend(li);log.scrollTop=0;
   game.classList.add('sent');
-  $('confirmation').textContent='✓ '+tr('sent',sent.length);
+  $('confirmation').textContent='✓ '+tr('sent',sent.length)+' ・ '+praise;
 }
-function finish(){if(state!=='live')return;screen('results');cleanup();const r=evaluate(sent,report.lines,lang);
- offerExport(report.id,sent,roundData);roundData=null;
- $('totalSent').textContent=tr('count',sent.length);$('storyTitle').focus({preventScroll:true});
- $('accuracy').textContent=tr('accuracy')+' '+r.accuracy+'%';
- $('score').textContent=r.score;$('rank').textContent=dict.ranks[r.score>=90?0:r.score>=70?1:r.score>=40?2:r.score>0?3:sent.length?4:5];
- let best=r.score;
- try{best=Math.max(r.score,Number(localStorage.getItem(bestKey))||0);localStorage.setItem(bestKey,String(best));}catch{}
- $('best').textContent=tr('best')+' '+best;
- const metrics=$('metrics');metrics.replaceChildren();dict.metrics.forEach((label,i)=>{const max=[50,25,20,5][i],value=r.values[i];let item=document.createElement('div');item.className='metric';const name=document.createElement('span'),number=document.createElement('b'),bar=document.createElement('div'),fill=document.createElement('span');name.textContent=label;number.textContent=value+' / '+max;bar.className='bar';fill.style.width=(100*value/max)+'%';bar.append(fill);item.append(name,number,bar);metrics.append(item);});
-
- const log=$('userTranscript');log.replaceChildren();
- for(const {text,time} of sent){
+const ladder=[90,70,40,1];
+const signed=n=>n>0?'+'+n:n<0?'−'+-n:'±0';
+function row(time,runs,note){
   const li=document.createElement('li'),clock=document.createElement('time'),span=document.createElement('span');
   clock.textContent='00:'+String(Math.floor(time)).padStart(2,'0');
-  span.textContent=text;li.append(clock,span);log.append(li);
- }
- if(!sent.length){const li=document.createElement('li');li.textContent=dict.ranks[5];log.append(li);}
- window.scrollTo(0,0);
+  paint(span,runs);li.append(clock,span);
+  if(note){const small=document.createElement('small');small.textContent=note;li.append(small);}
+  return li;
 }
-$('next').onclick=start;
+function finish(){
+  if(state!=='live')return;
+  // Keep what was left in the editor, unless half-typed letters would cost points.
+  const rest=draft.value.trim();
+  let r=evaluate(sent,report.lines,lang);
+  if(rest&&sent.reduce((n,s)=>n+s.text.length,0)+rest.length<=1200){
+    const more=[...sent,{text:rest,time:duration,auto:true}],result=evaluate(more,report.lines,lang);
+    if(result.score>=r.score&&result.match>r.match){sent=more;r=result;}
+  }
+  screen('results');cleanup();
+  const checked=judge(sent,report.lines,script(),lang);
+  offerExport(report.id,sent.filter(s=>!s.auto),roundData);
+  latest={report,data:roundData};roundData=null;
+  const level=ladder.findIndex(min=>r.score>=min);
+  $('score').textContent=r.score;$('rank').textContent=dict.ranks[level>=0?level:sent.length?4:5];
+  $('goal').textContent=level>0?tr('goal',ladder[level-1]-r.score):'';
+  const hits=checked.words.filter(w=>w.hit).length;
+  $('caught').textContent=tr('words',hits+'/'+checked.words.length);
+  let before=0,scores={};
+  try{before=Number(localStorage.getItem(bestKey))||0;localStorage.setItem(bestKey,String(Math.max(r.score,before)));}catch{}
+  try{scores=JSON.parse(localStorage.getItem(storyKey))||{};}catch{}
+  const last=Object.hasOwn(scores,report.id)?Number(scores[report.id]):NaN;
+  try{localStorage.setItem(storyKey,JSON.stringify({...scores,[report.id]:r.score}));}catch{}
+  const record=before>0&&r.score>before;
+  $('best').textContent=(record?tr('newBest'):tr('best'))+' '+Math.max(r.score,before);
+  $('best').classList.toggle('record',record);
+  $('delta').hidden=!Number.isFinite(last);
+  if(Number.isFinite(last))$('delta').textContent=tr('delta',signed(r.score-last));
+  $('accuracy').textContent=tr('accuracy')+' '+r.accuracy+'%';
+  $('totalSent').textContent=tr('count',sent.length);
+  const metrics=$('metrics');metrics.replaceChildren();
+  dict.metrics.forEach((label,i)=>{
+    const max=[50,25,20,5][i],value=r.values[i];
+    const item=document.createElement('div');item.className='metric';
+    const name=document.createElement('span'),number=document.createElement('b'),bar=document.createElement('div'),fill=document.createElement('span');
+    name.textContent=label;number.textContent=value+' / '+max;bar.className='bar';fill.style.width=(100*value/max)+'%';
+    bar.append(fill);item.append(name,number,bar);metrics.append(item);
+  });
+  $('script').replaceChildren(...checked.rows.map(runs=>{
+    const li=document.createElement('li');paint(li,runs);return li;
+  }));
+  const log=$('userTranscript');
+  log.replaceChildren(...sent.map((s,i)=>row(s.time,checked.captions[i],s.auto?tr('auto'):'')));
+  if(!sent.length){const li=document.createElement('li');li.textContent=dict.ranks[5];log.append(li);}
+  $('storyTitle').focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+$('retry').onclick=()=>start(true);
+$('next').onclick=()=>start();
 $('back').onclick=()=>abort();
 $('quit').onclick=()=>abort(tr('stopped'));
 // In some WebKit views preventDefault on pointerdown keeps the keyboard
@@ -393,7 +478,7 @@ video.addEventListener('ended',()=>{if(state==='live')finish();});
 video.addEventListener('waiting',()=>{if(state==='live')nextVideo.stopDownload();});
 window.addEventListener('pagehide',()=>nextVideo.clear());
 video.addEventListener('error',()=>{if(!game.hidden && video.hasAttribute('src') && video.error && !retryDirect())abort(tr('error'));});
-video.addEventListener('pause',()=>{if(state==='live'&&video.paused&&!video.ended&&time()<duration-.12)abort(tr('interrupted'));});
+video.addEventListener('pause',()=>{if(state==='live'&&video.paused&&!video.ended&&time()<duration-.12)abort(tr('interrupted'),true);});
 const voiceSample=$('voiceSample'),voiceButton=$('checkVoice');
 function stopVoiceSample(){
   sampleId++;voiceSample.pause();voiceSample.currentTime=0;
@@ -410,7 +495,7 @@ voiceButton.onclick=async()=>{
 };
 voiceSample.onended=stopVoiceSample;
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){stopVoiceSample();if(!game.hidden)abort(tr('interrupted'));}
+  if(document.hidden){stopVoiceSample();if(!game.hidden)abort(tr('interrupted'),true);}
 });
 
 for(const [code,label] of Object.entries(languages))language.add(new Option(label,code));
@@ -422,7 +507,7 @@ async function choose(code,remember=false){
   edition?.abort();
   const ctl=edition=new AbortController();
   ready=false;
-  stopVoiceSample();nextVideo.clear();deck={};
+  stopVoiceSample();nextVideo.clear();deck={};latest=null;interrupted=false;
   if(sampleURL)URL.revokeObjectURL(sampleURL);
   sampleURL=tracks=stories=null;
   $('homeError').textContent='';language.value=code;
@@ -430,7 +515,7 @@ async function choose(code,remember=false){
   $('voiceStatus').textContent='…';
   const timer=setTimeout(()=>ctl.abort(),30000);
   try{
-    const strings=await getJSON('ui/'+code+'.json',ctl.signal);
+    const strings=await getJSON('ui/'+code+'.json?v=10',ctl.signal);
     if(ctl!==edition)return;
     applyLanguage(code,strings);
     if(code!=='ja'){
@@ -441,8 +526,10 @@ async function choose(code,remember=false){
       stories=news;tracks=pack;
       sampleURL=URL.createObjectURL(new Blob([pack[0].clip],{type:'audio/mp4'}));
     }
+    // The Japanese script is for the result screen only. Do not hold up the start.
+    else getJSON('stories/ja.json?v=10',ctl.signal).then(news=>{if(ctl===edition)stories=news;}).catch(()=>{});
     voiceSample.src=sampleURL||'assets/intro.m4a';
-    deckKey='namajimaku.shuffle.v1'+suffix();bestKey='namajimaku.best.v4'+suffix();
+    deckKey='namajimaku.shuffle.v1'+suffix();bestKey='namajimaku.best.v4'+suffix();storyKey='namajimaku.story.v1'+suffix();
     if(remember)try{
       localStorage.setItem(storageKey,code);
       const u=new URL(location.href);u.searchParams.set('lang',code);

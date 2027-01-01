@@ -2,6 +2,16 @@ import {draw} from './rounds.mjs';
 
 export const videoPath=id=>'assets/news-'+id+'.mp4';
 
+// After streaming, a browser may answer a plain request from the partial copy
+// it kept for the player (206). Ask the server once for the complete file.
+export async function fetchVideo(id,{signal}={}){
+  const options={signal,mode:'same-origin'};
+  const response=await fetch(videoPath(id),options);
+  if(response.status!==206)return response;
+  await response.body?.cancel().catch(()=>{});
+  return fetch(videoPath(id),{...options,cache:'reload'});
+}
+
 // A preview of the next draw is never counted as a played round. Keep the
 // entire draw, including its new shuffle when we cross the end of a deck.
 export class NextVideo {
