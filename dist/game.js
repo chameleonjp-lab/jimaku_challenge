@@ -1,6 +1,6 @@
 import {lang,dict,t as tr,languages,storageKey,initialLanguage,getJSON,applyLanguage} from './locale.mjs';
 import {dub,loadPack} from './broadcast.mjs';
-import {armTone,playTone,stopTone} from './bulletin.mjs';
+import {armTone,playTone,stopTone,waitTone} from './bulletin.mjs';
 import {maySend,phase,HOLD,END as duration} from './rounds.mjs';
 import {NextVideo,videoPath} from './next-video.mjs';
 import {reports} from './news.mjs';
@@ -204,7 +204,9 @@ async function cue(id){
   try{
     // Open the media from the tap. Hold its first frame for a separate count-in.
     await video.play();if(id!==activeId)return;
-    video.pause();video.currentTime=0;$('countdown').classList.remove('connecting');clearTimeout(watchdog);state='countdown';
+    video.pause();video.currentTime=0;
+    await waitTone();if(id!==activeId)return;
+    $('countdown').classList.remove('connecting');clearTimeout(watchdog);state='countdown';
     const begin=performance.now();let last=0;
     function count(){
       if(id!==activeId||state!=='countdown')return;
@@ -331,7 +333,8 @@ function fitViewport(){
     draft.scrollIntoView({block:'center',behavior:'instant'});
 }
 function scheduleLayout(){
-  cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(fitViewport);
+  if(layoutFrame)return;
+  layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;fitViewport();});
 }
 for(const event of ['resize','scroll'])window.visualViewport?.addEventListener(event,scheduleLayout);
 window.addEventListener('resize',scheduleLayout);

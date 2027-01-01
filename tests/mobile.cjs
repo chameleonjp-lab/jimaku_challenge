@@ -59,7 +59,7 @@ async function test(browser,engine,code,i){
       draft.focus();
     });
     for(const [h,y] of [[410,0],[355,44],[244,125],[180,124],[180,0],[320,0]]){
-      await page.evaluate(([h,y])=>window.setVisible(h,y),[h,y]);await page.waitForTimeout(80);
+      await page.evaluate(([h,y])=>window.setVisible(h,y),[h,y]);await page.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok()))));
       const bad=await page.evaluate(([h,y])=>[draft,send].filter(el=>{
         const b=el.getBoundingClientRect();
         return b.top<y-.5||b.bottom>y+h+.5||b.left<-.5||b.right>innerWidth+.5||b.height<43;
