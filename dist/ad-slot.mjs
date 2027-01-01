@@ -18,19 +18,43 @@ export function bannerFor({screen,mobile,width,typing,keyboard}){
 // children share an origin. A direct srcdoc with allow-same-origin would
 // expose the game document and its storage to third-party scripts.
 function adDocument(tag){
-  const layout='<style>html,body{margin:0;overflow:hidden;font-size:0;line-height:0}iframe{border:0;display:block}</style>';
+  const layout='<style>html,body{margin:0;overflow:hidden}iframe{border:0;display:block}</style>';
   const content=`<!doctype html><meta charset="utf-8">${layout}<body>
     <script>
+      // The isolated document has no cookies. Some engines throw even on
+      // a read. Keep it stateless and report an empty cookie string there.
+      try{void document.cookie;}catch(e){
+        if(e.name==='SecurityError'){
+          try{Object.defineProperty(document,'cookie',{get(){return ''},set(){}});}catch{}
+        }
+      }
       addEventListener('error',event=>{
         if(event.target.matches?.('script[src^="https://adm.shinobi.jp/s/"]'))parent.unavailable();
       },true);
+      // A sized div, tracking pixel or blank child is not a filled ad.
+      // Leave inaccessible external frames alone. Never read ad text into
+      // the game or report anything except an empty slot.
+      function filled(doc,depth=0){
+        if(depth>4||!doc.body||doc.readyState!=='complete')return true;
+        if(doc.body.innerText.trim())return true;
+        for(const el of doc.querySelectorAll('body,body *')){
+          const r=el.getBoundingClientRect();
+          if(r.width<36||r.height<18)continue;
+          const style=doc.defaultView.getComputedStyle(el);
+          if(style.visibility!=='visible'||Number(style.opacity)===0)continue;
+          if(style.backgroundImage!=='none'||el.matches('video,canvas,svg,object,embed'))return true;
+          if(el.tagName==='IMG'&&(!el.complete||el.naturalWidth>1))return true;
+          if(el.tagName==='IFRAME'){
+            try{
+              if(!el.contentDocument||filled(el.contentDocument,depth+1))return true;
+            }catch{return true}
+          }
+        }
+        return false;
+      }
       addEventListener('load',()=>{
-        // Release only a completely empty response. A child frame can fill
-        // later, including on scroll, and may be cross-origin.
         setTimeout(()=>{
-          const body=document.body;
-          if(body&&!body.offsetHeight&&!body.querySelector(':scope > :not(script,template,style,link)')&&
-             getComputedStyle(body).backgroundImage==='none')parent.unavailable();
+          if(!filled(document))parent.unavailable();
         },15000);
       },{once:true});
     </script>${tag}`;

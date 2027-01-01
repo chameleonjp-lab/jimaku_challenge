@@ -19,6 +19,7 @@
 ```sh
 node tests/banner.test.mjs
 node tests/banner-lifecycle.test.mjs
+node tests/banner-document.cjs
 ALL=1 node tests/locales.test.mjs
 python3 tests/audio.py
 node tests/mobile.cjs
@@ -53,3 +54,9 @@ node tests/export.test.mjs
 放送中の残り時間と字幕を出した時刻は動画の再生位置で決めます。再生の開始通知が届かなくても、再生位置が進んでいれば入力を受け付けます。速報音は本編の前だけで鳴らし、途中で同じ動画を読み直してもカウントを引き継ぎます。保存時は動画の各コマに字幕を描き、アクセントや声調が付いた文字の途中で改行しないようにします。
 
 [共通ハーネス](https://github.com/chameleonjp-lab/chameleonjp-browser-game-harness) で参照した箇所は、画面とキーボードが references/ui-input/name-keyboard.md と references/ui-input/mobile-surface-contract.md、字幕の改行が references/ui/locale-quality.md、動画と音の検査が references/visual/result-video.md と references/audio/rendered-cue-audit.md です。
+
+## 広告が空のとき
+
+配信タグが読み込めても、広告の中身が届くとは限りません。外部の広告をゲームと分離し、広告用の文書でブラウザが Cookie の読み取りを拒否したときは空文字を返します。この場合は書き込んでも保存しません。広告側からゲームの保存領域や入力内容にはアクセスできません。
+
+読み込み後15秒たっても内側の枠に表示内容がない場合、空欄を閉じます。1ピクセルの画像やサイズだけが決まった空の枠は表示内容に含めません。内容を検査できない外部の枠は残します。同じプレイで広告の再取得はしません。banner-document.cjs は通信を模擬して空応答、失敗、遅れて表示される広告、保存領域の分離を検査します。
