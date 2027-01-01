@@ -1,0 +1,90 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>生字幕の先読み検査</title>
+<style>body{font:16px system-ui;background:#d8e7f5;color:#04223e}iframe{border:0;float:left;margin-right:16px}p{margin:5px}button{padding:12px}</style>
+<a href="./">ゲームに戻る</a>　<button id="run" disabled>連続再生を検査</button>
+<b id="status">準備中</b><hr><iframe title="生字幕" width="402" height="470"></iframe><div id="report"></div>
+<script type="module">
+// Test fixture only. real fetch and playback, mock failures on rounds 3 and 4.
+const get=id=>document.getElementById(id);
+const frame=document.querySelector('iframe');
+const status=get('status'),button=get('run');
+const log=s=>{const p=document.createElement('p');p.textContent=s;get('report').append(p);};
+const key='namajimaku.shuffle.v1',best='namajimaku.best.v4';
+const before=[key,best].map(k=>[k,localStorage.getItem(k)]);
+const restore=()=>before.forEach(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v));
+addEventListener('pagehide',restore);
+const check=(v,label)=>{if(!v)throw Error(label);};
+const until=(fn,label,ms=12000)=>new Promise((ok,fail)=>{
+  const start=performance.now();
+  const timer=setInterval(()=>{
+    if(fn()){clearInterval(timer);ok();}
+    else if(performance.now()-start>ms){clearInterval(timer);fail(new Error(label));}
+  },30);
+});
+frame.onload=()=>{button.disabled=false;status.textContent='準備完了';};
+frame.src='./index.html';
+button.onclick=async()=>{
+  button.disabled=true;
+  const w=frame.contentWindow,el=id=>w.document.getElementById(id),v=el('news');
+  el('qa')?.remove();
+  const realFetch=w.fetch.bind(w),revoke=w.URL.revokeObjectURL.bind(w.URL);
+  const calls=[],released=[];
+  w.URL.revokeObjectURL=url=>{released.push(url);revoke(url);};
+  w.fetch=async (url,opts)=>{
+    const request={url,opts,played:v.currentTime,ready:v.readyState,paused:v.paused,counting:!el('countdown').hidden};
+    calls.push(request);
+    if(calls.length===3)throw new Error('test offline');
+    if(calls.length===4)return new Response('not-a-video',{headers:{'content-type':'video/mp4'}});
+    if(calls.length===5)return new Promise((resolve,reject)=>{
+      opts.signal.addEventListener('abort',()=>reject(new DOMException('test aborted','AbortError')),{once:true});
+    });
+    return realFetch(url,opts);
+  };
+  localStorage.setItem(key,JSON.stringify({last:'12',rest:['13','14','15','16','17','18']}));
+  v.volume=0;
+  const deck=()=>JSON.parse(localStorage.getItem(key));
+  try {
+    for(let i=0;i<5;i++){
+      const id=String(13+i),next=String(14+i);
+      status.textContent=id+'番を再生中';
+      const back=String(12+i);
+      const btn=el(i===0?'start':'next');
+      btn.click();
+      const first=v.src;
+      const cached=i===1||i===2||i===4;
+      check(cached?first.startsWith('blob:'):first.endsWith('news-'+id+'.mp4'),id+' 動画選択 '+first);
+      await until(()=>el('countdown').textContent==='2'&&!el('countdown').hidden,id+' 秒読み');
+      check(calls.length===i&&deck().last===back,id+' 開始前の通信または出題済み');
+      await until(()=>v.currentTime>.3&&!v.paused&&el('countdown').hidden,id+' 本放送 '+el('homeError').textContent);
+      const one=calls[i];
+      check(calls.length===i+1&&one.url==='assets/news-'+next+'.mp4',id+' 次の1本');
+      check(!one.paused&&one.played<.5&&one.ready>=2,id+' 読み込み開始時刻');
+      check(deck().last===id&&deck().rest[0]===next,id+' 保存順');
+      if(i===4)check(v.src.endsWith('news-'+id+'.mp4')&&released.includes(first),id+' 破損時の復帰');
+      if(i===1||i===2)check(v.currentSrc===first&&v.duration===33,id+' 先読み再生');
+      const times=w.performance.getEntriesByType('resource').filter(r=>r.name.endsWith('news-'+id+'.mp4'));
+      if(i===1||i===2)check(times.filter(r=>r.initiatorType==='fetch').length===1&&!times.some(r=>r.initiatorType==='video'),id+' 再取得');
+      log(id+'番 '+['通常再生','先読みを再利用','先読みを再利用','通信失敗後に通常再生','破損後に通常再生'][i]+' → '+next+'番を'+one.played.toFixed(3)+'秒で先読み開始');
+      if(i===4){
+        el('quit').click();
+        check(one.opts.signal.aborted&&deck().last===id,'中止');
+        check(released.length===3&&new Set(released).size===3,'解放');
+        log('中止時に未完了の通信を停止。動画の参照を3件解放');
+        break;
+      }
+      if(i===0){
+        await until(()=>v.currentTime>32.1,'最後の送出',38000);
+        el('draft').value='速報です';el('send').click();
+      }else{
+        await until(()=>v.currentTime>2,'再生の進行');
+        v.currentTime=32.5;
+      }
+      await until(()=>!el('results').hidden,'結果');
+      if(!i)check(el('userTranscript').textContent.includes('速報です'),'32秒の送出');
+      if(cached)check(released.includes(first),'終了時の解放');
+      check(calls.length===i+1&&deck().last===id,id+' 終了時の出題順');
+    }
+    status.textContent='連続検査完了　全項目合格';
+  }catch(e){status.textContent='検査中断 '+e.message;log('画面表示 '+el('homeError').textContent+' '+el('resume').hidden+' '+el('countdown').textContent);}
+  finally{restore();}
+};
+</script></html>

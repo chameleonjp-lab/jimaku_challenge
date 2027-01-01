@@ -1,0 +1,124 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>23本の再生と送出の動作検査</title>
+<style>body{font:14px sans-serif;background:#e3edf6;color:#002745} button{padding:13px}#wall{display:flex;flex-wrap:wrap;gap:8px}iframe{display:block;transform-origin:0 0;transform:scale(.44);border:0}#wall div{position:relative;overflow:hidden}b{font-size:13px}#checks{line-height:1.6;max-width:1180px}#status{font-size:18px}</style>
+<a href="./">ゲームに戻る</a>　<button id="run" disabled>全23本を6本ずつ再生</button> <button id="single">最初の4画面を拡大</button> <b id="status"></b>
+<p id="checks"></p><div id="wall"></div>
+<script type="module">
+// Temporary fixture. Run only in an isolated preview and remove before building.
+import {cuts} from './cuts.mjs';
+import {evaluate} from './score.mjs';
+import {reports} from './news.mjs';
+const $=x=>document.getElementById(x),all=[],sizes=[[320,568],[390,844],[402,874],[430,932],[402,410],[390,390],[320,310],[430,495],[402,355],[390,368],[320,280],[430,450],[402,320],[390,405],[320,460],[430,510],[402,385],[390,419],[320,336],[430,388],[402,440],[390,575],[320,435]];
+const save=['namajimaku.shuffle.v1','namajimaku.best.v4'].map(k=>[k,localStorage.getItem(k)]);
+const restore=()=>save.forEach(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v));
+window.onpagehide=restore;
+let loaded=0,large=false,ended=0,passed=0,footage=0;
+const batch=6;
+const summary=()=>{
+  $('status').textContent='終了 '+ended+'/23　合格 '+passed+'/23　映像 '+footage+'/46';
+  if(ended===23){restore();$('status').textContent+='　検査完了';}
+};
+function layout(){
+  all.forEach(({box,f,w,h},i)=>{
+    const scale=large?.77:.44;
+    box.style.width=w*scale+'px';box.style.height=h*scale+23+'px';f.style.transform='scale('+scale+')';
+    box.hidden=large&&i>=4;
+  });
+}
+$('single').onclick=()=>{large=!large;layout();};
+function prepare(){
+ all.length=0;loaded=0;$('wall').replaceChildren();
+ const limit=Math.min(ended+batch,23);
+ for(let i=ended;i<limit;i++){
+  const [w,h]=sizes[i];
+  const f=document.createElement('iframe'),box=document.createElement('div'),b=document.createElement('b');
+  const k=reports[i].id;f.width=w;f.height=h;f.src='./index.html';
+  b.textContent=k+'　'+w+' × '+h;
+  f.onload=()=>{
+    f.contentDocument.getElementById('qa')?.remove();
+    if(++loaded===all.length) {
+      if(!ended){$('run').disabled=false;$('status').textContent='準備完了';}
+      else play();
+    }
+  };
+  box.append(b,f);$('wall').append(box);all.push({f,box,b,k,w,h});
+}
+layout();
+}
+prepare();
+$('run').onclick=play;
+function play(){
+  $('run').disabled=true;
+  summary();
+  for(const {f,b,w,h,k} of all){
+    const doc=f.contentDocument,el=id=>doc.getElementById(id),v=el('news'),input=el('draft'),send=el('send');
+    const seen=new Set(),issues=[],times=[],expected=['以上','速報で','お伝えしました'];
+    v.muted=true;v.volume=0;
+    localStorage.setItem('namajimaku.shuffle.v1',JSON.stringify({last:k==='01'?'02':'01',rest:[k]}));
+    el('start').click();
+    if(!v.src.endsWith('news-'+k+'.mp4'))issues.push('wrong story');
+    if(document.activeElement===f)window.scrollTo(0,0);
+    const visible=()=>{const r=send.getBoundingClientRect(),q=input.getBoundingClientRect(),v=el('tv').getBoundingClientRect();return r.width>=44&&r.height>=44&&r.bottom<=h&&q.bottom<=h&&q.left>=0&&r.right<=w&&v.top>=0&&doc.documentElement.scrollWidth<=w;};
+    const type=s=>{input.value=s;input.dispatchEvent(new Event('input',{bubbles:true}));};
+    const press=(comp=false)=>input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:comp,bubbles:true,cancelable:true}));
+    const done=()=>{
+      clearInterval(loop);ended++;
+      const ok=!issues.length;
+      if(ok)passed++;
+      b.textContent=k+' '+(ok?'合格':issues.join('/'));
+      $('checks').append(k+' '+(ok?'✓':issues.join('/'))+' '+times.map(t=>t.toFixed(2)).join('/')+'　');
+      summary();
+      if(ended%batch===0&&ended<23)setTimeout(prepare,150);
+    };
+    let initial=false,grace=false;
+    const start=performance.now();
+    const loop=setInterval(()=>{
+      const t=v.currentTime;
+      if(performance.now()-start>65000||el('homeError').textContent){issues.push(el('homeError').textContent||'timeout');done();return;}
+      if(!el('results').hidden){
+        if(seen.size!==2)issues.push('cuts');
+        if(times.length!==3||!grace)issues.push('grace');
+        const expectedScore=evaluate(expected.map((text,j)=>({text,time:times[j]})),reports.find(report=>report.id===k).lines).score;
+        const rows=()=>Array.from(el('userTranscript').querySelectorAll('li span'),s=>s.textContent).join('|');
+        if(rows()!==expected.join('|'))issues.push('rows');
+        if(Number(el('score').textContent)!==expectedScore||!Number(el('score').textContent))issues.push('score '+el('score').textContent+' vs '+expectedScore);
+        if(el('userTranscript').querySelectorAll('li').length!==3||el('results').querySelector('mark,pre,textarea')||doc.documentElement.scrollWidth>w)issues.push('overflow');
+        type('時間切れ');send.click();press();if(rows()!==expected.join('|'))issues.push('late');
+        done();return;
+      }
+      const badge=el('onAir');
+      for (const [j,[a,z]] of cuts[k].entries()){
+        if(!seen.has(j)&&t>a+.2&&t<z-.2&&badge.textContent==='イメージ映像'&&badge.classList.contains('footage')){
+          seen.add(j);footage++;summary();
+          if(badge.getBoundingClientRect().right>el('tv').getBoundingClientRect().right+1)issues.push('label');
+        }
+      }
+      if(t>=27&&t<=29&&badge.textContent!=='LIVE'&&!issues.includes('return'))issues.push('return');
+      if(!initial&&t>=1){
+        initial=true;
+        if(!visible())issues.push('size');
+        type('以上');input.dispatchEvent(new CompositionEvent('compositionstart'));press(true);
+        if(el('sentCount').textContent!=='0件')issues.push('ime');
+        input.dispatchEvent(new CompositionEvent('compositionend'));
+      }
+      if(t>=30&&el('game').classList.contains('grace'))grace=true;
+      const n=times.length;
+      if(n<3 && t>=[30.08,31.15,32.65][n]){
+        if(!visible())issues.push('size@'+t.toFixed(2));
+        if(send.disabled)issues.push('disabled@'+t.toFixed(2));
+        if(!grace||badge.textContent!=='字幕受付中')issues.push('badge@'+t.toFixed(2));
+        if(n>0)type(expected[n]);
+        times.push(t);
+        if(n===1)press();
+        else {
+          if(n===2)input.dispatchEvent(new CompositionEvent('compositionstart'));
+          send.click();send.click();
+          if(n===2)input.dispatchEvent(new CompositionEvent('compositionend'));
+        }
+        if(el('sentCount').textContent!==n+1+'件')issues.push('duplicate');
+        if(n===2)type('未送出');
+      }
+    },32);
+  }
+};
+</script>
+</html>

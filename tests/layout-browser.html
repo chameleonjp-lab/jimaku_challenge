@@ -1,0 +1,61 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>字幕と広告枠の検査</title>
+<style>body{font:16px system-ui;text-align:center}iframe{border:0;display:block;transform-origin:top left}section{display:inline-block;vertical-align:top;margin:7px}a{padding:8px}</style>
+<a href="./">ゲームへ戻る</a> <b>検証中</b><br>
+<script type="module">
+import {bannerFor,mountBanner} from './ad-slot.mjs';
+const checks=[];
+const assert=(v,n)=>{if(!v)throw Error(n);};
+for(const [width,height] of [[320,568],[390,844],[402,874],[430,932],[1280,900]]){
+ const mobile=width<728;
+ const box=document.createElement('section'),frame=document.createElement('iframe');
+ box.style.width=width*.5+'px';box.style.height=height*.5+'px';
+ frame.width=width;frame.height=height;frame.style.transform='scale(.5)';
+ box.append(frame);document.body.append(box);
+ checks.push(new Promise((resolve,reject)=>{
+  frame.onload=()=>{
+   try{
+    const doc=frame.contentDocument,$=id=>doc.getElementById(id),slot=$('sponsor');
+    doc.querySelectorAll('a[id^="qa"]').forEach(link=>link.remove());
+    // A desktop scrollbar consumes part of the iframe. Check the insufficient
+    // width first, then reproduce a phone's overlay scrollbar in the fixture.
+    if(mobile)doc.documentElement.style.scrollbarWidth='none';
+    const update=(screen,typing,keyboard)=>{
+      const b=bannerFor({mobile,width:doc.documentElement.clientWidth,screen,typing,keyboard});
+      mountBanner(slot,b&&{...b,tag:'<style>body{background:#263649;color:white;text-align:center;font-size:14px;line-height:'+b.height+'px}</style>広告表示テスト '+b.width+' × '+b.height});
+    };
+    assert(slot.hidden&&!slot.children.length,'home');
+    if(width===320){
+      mountBanner(slot,bannerFor({mobile,width:305,screen:'game'}));
+      assert(slot.hidden&&!slot.children.length,'narrow host');
+    }
+    $('home').hidden=true;
+    for(const screen of ['game','results','game']){
+      $('results').hidden=screen!=='results';$('game').hidden=screen!=='game';
+      doc.body.classList.toggle('playing',screen==='game');
+      $('exportPanel').hidden=false;
+      update(screen,false,false);
+      assert(!slot.hidden&&slot.children.length===1,'missing '+width);
+      assert(slot.getBoundingClientRect().top>=$(screen).getBoundingClientRect().bottom,'overlay '+width);
+      assert(doc.documentElement.scrollWidth<=width,'overflow '+width);
+      const b=slot.firstElementChild.getBoundingClientRect();
+      assert(b.left>=0&&b.right<=width,'width '+width);
+      if(screen==='game'){
+        const send=$('send').getBoundingClientRect().top;
+        update(screen,true,mobile);
+        assert(slot.hidden===mobile,'keyboard');
+        assert($('send').getBoundingClientRect().top===send,'send moved');
+        update(screen,false,false);
+      }
+    }
+    if(width===390||width===430){
+      $('game').hidden=true;$('results').hidden=false;doc.body.classList.remove('playing');update('results',false,false);
+    }
+    frame.contentWindow.scrollTo(0,doc.documentElement.scrollHeight);
+    resolve();
+   }catch(e){reject(e);}
+  };
+  frame.src='./index.html';
+ }));
+}
+Promise.all(checks).then(()=>document.querySelector('b').textContent='5画面で広告枠を確認').catch(e=>document.querySelector('b').textContent='失敗 '+e.message);
+</script></html>
