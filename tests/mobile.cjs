@@ -63,6 +63,14 @@ async function test(browser,engine,code,i){
     assert.equal(await page.getAttribute('html','lang'),code);
     assert.equal(await page.innerText('#homeError'),'');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    if(process.env.STORY){
+      const id=String(process.env.STORY).padStart(2,'0');
+      assert.match(id,/^(0[1-9]|1[0-9]|2[0-3])$/);
+      await page.evaluate(({code,id})=>{
+        localStorage.setItem('namajimaku.shuffle.v1'+(code==='ja'?'':'.'+code),
+          JSON.stringify({last:id==='01'?'02':'01',rest:[id]}));
+      },{code,id});
+    }
     await page.locator('#start').tap();
     await page.waitForFunction(()=>!send.disabled||!resume.hidden||Boolean(homeError.textContent));
     assert.equal(await page.innerText('#homeError'),'');
